@@ -1,0 +1,6 @@
+streamlit>=1.38
+chromadb>=0.5
+langchain-core>=0.3
+langchain-google-genai>=2.1
+langchain-chroma>=0.1
+python-dotenv>=1.0

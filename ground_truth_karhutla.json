@@ -1,0 +1,995 @@
+{
+  "dataset_name": "Ground Truth Evaluasi Retrieval RAG Karhutla",
+  "source_document": {
+    "title": "Peraturan Menteri Lingkungan Hidup dan Kehutanan Republik Indonesia Nomor P.32/MENLHK/SETJEN/KUM.1/3/2016 tentang Pengendalian Kebakaran Hutan dan Lahan",
+    "source_file": "rag_chunks.json",
+    "total_chunks_in_corpus": 114
+  },
+  "purpose": "Evaluasi relevansi hasil retrieval RAG untuk pertanyaan mitigasi, pencegahan, kesiapsiagaan, penanggulangan, evakuasi, penanganan pasca karhutla, koordinasi, pengawasan, serta aspek pendukung (organisasi, SDM, sarpras, pelaporan, inovasi, pemberdayaan masyarakat, penghargaan/sanksi, dan pembiayaan).",
+  "schema_notes": {
+    "question_id": "ID unik pertanyaan",
+    "category": "Topik/kategori pertanyaan, mengacu pada bab/bagian dalam dokumen sumber",
+    "question": "Pertanyaan yang diberikan kepada sistem RAG",
+    "relevant_chunks": "Daftar chunk yang dinilai relevan sebagai ground truth, masing-masing disertai referensi pasal/ayat dan justifikasi pemilihan agar dapat ditelusuri kembali (traceability)",
+    "relevant_chunk_ids": "Ringkasan chunk_id saja (turunan dari relevant_chunks), disediakan untuk mempermudah perhitungan metrik retrieval (precision/recall/F1) tanpa perlu parsing objek bersarang",
+    "validasi": "Status validasi anotasi oleh peneliti/ahli substansi; wajib diisi sebelum dataset dipakai sebagai hasil evaluasi final"
+  },
+  "annotation_policy": [
+    "1. Berbasis dokumen sumber: setiap chunk relevan dipilih berdasarkan isi pasal/ayat/poin yang benar-benar ada dalam rag_chunks.json, bukan asumsi atau pengetahuan di luar dokumen.",
+    "2. Berbasis kebutuhan informasi: sebuah chunk dimasukkan hanya jika isinya benar-benar diperlukan untuk menjawab pertanyaan secara lengkap dan tepat, bukan sekadar membahas topik yang sama secara umum.",
+    "3. Tidak berdasarkan kemiripan kata: kemunculan kata kunci yang sama (misalnya 'evakuasi', 'koordinasi', 'pengawasan') pada suatu chunk tidak otomatis menjadikan chunk tersebut relevan; relevansi dinilai dari apakah chunk menjawab maksud pertanyaan.",
+    "4. Kelengkapan informasi: seluruh chunk yang relevan terhadap satu pertanyaan dimasukkan ke dalam relevant_chunks tanpa batas jumlah maksimum, termasuk ketika jawaban tersebar di beberapa pasal yang saling merujuk (misalnya Pasal 65 merujuk ke Pasal 69-90).",
+    "5. Independen dari retrieval: daftar relevant_chunks disusun dengan membaca langsung isi dokumen sumber (rag_chunks.json) sebelum sistem RAG dijalankan atau dievaluasi, sehingga tidak bias terhadap hasil retrieval tertentu.",
+    "6. Konsistensi anotasi: seluruh pertanyaan pada dataset ini dianotasi dengan kriteria relevansi yang sama, yaitu 'chunk tersebut memuat informasi yang secara langsung dibutuhkan untuk menjawab pertanyaan secara memadai'.",
+    "7. Memiliki justifikasi: setiap entri pada relevant_chunks disertai field 'justifikasi' yang menjelaskan alasan spesifik mengapa chunk tersebut dipilih, merujuk pada isi pasal/ayat/poin yang relevan.",
+    "8. Validasi anotasi: setiap pertanyaan memiliki field 'validasi' yang menandai bahwa anotasi ini adalah rancangan awal dan perlu diperiksa ulang oleh peneliti atau ahli substansi (misalnya pejabat/akademisi bidang Dalkarhutla) sebelum digunakan sebagai hasil evaluasi final.",
+    "9. Dokumentasi: setiap entri relevant_chunks menyimpan chunk_id dan referensi pasal/ayat/bab (field 'pasal_ref') agar dapat ditelusuri kembali ke dokumen sumber kapan saja.",
+    "10. Dokumen sumber adalah regulasi tahun 2016 (Permen LHK P.32/2016); ground truth ini mengukur kinerja retrieval terhadap isi dokumen tersebut, bukan memastikan status keberlakuan regulasi saat ini."
+  ],
+  "questions": [
+    {
+      "question_id": "Q001",
+      "category": "kerangka_dalkarhutla",
+      "question": "Apa saja ruang lingkup utama pengendalian kebakaran hutan dan lahan (Dalkarhutla) yang diatur dalam peraturan ini?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-i-pasal-2",
+          "pasal_ref": "Pasal 2",
+          "justifikasi": "Mendefinisikan cakupan Dalkarhutla secara langsung: pengorganisasian, pengelolaan SDM dan sarpras, serta operasional pencegahan, pemadaman, penanganan pasca kebakaran, dukungan evakuasi-penyelamatan, dan dukungan manajemen."
+        },
+        {
+          "chunk_id": "bab-i-pasal-4",
+          "pasal_ref": "Pasal 4",
+          "justifikasi": "Merinci 9 ruang lingkup Peraturan Menteri (Organisasi, SDM, Sarpras, Operasional, Inovasi, Pemberdayaan Masyarakat, Pelaporan/Pengawasan, Penghargaan/Sanksi, Pembiayaan) yang secara eksplisit menjawab pertanyaan tentang ruang lingkup."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-i-pasal-2",
+        "bab-i-pasal-4"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q002",
+      "category": "konsep_dasar",
+      "question": "Apa perbedaan pengertian antara Pencegahan Karhutla, Pemadaman Karhutla, dan Penanganan Pasca Karhutla menurut peraturan ini?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-i-pasal-1",
+          "pasal_ref": "Pasal 1 angka 39, 40, 41",
+          "justifikasi": "Memuat definisi tegas ketiga istilah: Pencegahan Karhutla (angka 39), Pemadaman Karhutla (angka 40), dan Penanganan Pasca Karhutla (angka 41), yang merupakan jawaban langsung atas pertanyaan perbandingan definisi."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-i-pasal-1"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q003",
+      "category": "mitigasi",
+      "question": "Bagaimana aspek mitigasi disinggung dalam penyelenggaraan pencegahan karhutla, dan apa tujuannya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-70",
+          "pasal_ref": "Pasal 70 huruf b",
+          "justifikasi": "Satu-satunya pasal yang secara eksplisit memuat kata 'mitigasi', yaitu menyebutkan tujuan penyelenggaraan pencegahan karhutla untuk 'mitigasi faktor penyebab kebakaran utamanya sumber api dan bahan bakaran', sehingga menjawab langsung pertanyaan tentang mitigasi."
+        },
+        {
+          "chunk_id": "bab-v-pasal-69",
+          "pasal_ref": "Pasal 69 ayat (1) dan (2)",
+          "justifikasi": "Merinci kegiatan-kegiatan konkret yang bersifat mitigatif (mis. pembuatan sekat bakaran, pengelolaan bahan bakaran, PLTB, peringatan dini) yang menjadi pelaksanaan dari tujuan mitigasi pada Pasal 70, sehingga diperlukan untuk menjawab 'bagaimana' mitigasi dilakukan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-70",
+        "bab-v-pasal-69"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q004",
+      "category": "pencegahan",
+      "question": "Apa saja kegiatan pencegahan karhutla yang diatur dalam peraturan ini?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-69",
+          "pasal_ref": "Pasal 69 ayat (1) dan (2)",
+          "justifikasi": "Berisi daftar lengkap (19 item, huruf a-s) kegiatan pencegahan karhutla, mulai dari agroforestry, sosialisasi, PLTB, sekat bakaran, hingga patroli pencegahan, yang merupakan jawaban utama atas pertanyaan."
+        },
+        {
+          "chunk_id": "bab-v-pasal-67",
+          "pasal_ref": "Pasal 67 huruf a-o",
+          "justifikasi": "Memuat perencanaan Dalkarhutla yang memasukkan unsur pencegahan (penyadartahuan, keteknikan pencegahan, peringatan dini, patroli) sebagai bagian dari tahap perencanaan sebelum pelaksanaan kegiatan pencegahan di Pasal 69, sehingga melengkapi konteks jawaban."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-69",
+        "bab-v-pasal-67"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q005",
+      "category": "pencegahan",
+      "question": "Siapa saja pihak yang wajib menyelenggarakan upaya pencegahan karhutla di wilayah kerjanya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-66",
+          "pasal_ref": "Pasal 66",
+          "justifikasi": "Secara eksplisit mendaftar 19 kategori instansi/pemegang izin/pengelola (Pemerintah, Pemerintah Provinsi/Kab-Kota, KPHP/KPHL/KPHK, pemegang IUPHHK, pemegang Hutan Adat/Hutan Desa, pengelola perkebunan, dst.) yang wajib melakukan perencanaan dan menyelenggarakan pencegahan, pemadaman, dan penanganan pasca karhutla."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-66"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q006",
+      "category": "kesiapsiagaan",
+      "question": "Apa saja tingkatan status kesiagaan karhutla, dan siapa yang berwenang menetapkan status tersebut pada masing-masing level pemerintahan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-82",
+          "pasal_ref": "Pasal 82",
+          "justifikasi": "Mendefinisikan 4 tingkatan status kesiagaan dan darurat: Siaga 3/normal, Siaga 2, Siaga 1, dan Tanggap Darurat (Kabupaten/Kota, Provinsi, atau Nasional)."
+        },
+        {
+          "chunk_id": "bab-v-pasal-83",
+          "pasal_ref": "Pasal 83 ayat (1)-(4)",
+          "justifikasi": "Menjelaskan mekanisme rekomendasi status kesiagaan di tiap tingkat (Nasional, Provinsi, Kabupaten/Kota, Unit Pengelola) melalui rapat koordinasi Satgas Dalkarhutla, sebagai dasar penetapan pada Pasal 84."
+        },
+        {
+          "chunk_id": "bab-v-pasal-84",
+          "pasal_ref": "Pasal 84 ayat (1)-(4)",
+          "justifikasi": "Menjawab secara langsung 'siapa yang berwenang menetapkan': Menteri (Nasional), Gubernur (Provinsi), Bupati/Walikota (Kabupaten/Kota), dan Kepala Unit Pengelola (Unit Pengelola), masing-masing atas rekomendasi Pasal 83."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-82",
+        "bab-v-pasal-83",
+        "bab-v-pasal-84"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q007",
+      "category": "kesiapsiagaan",
+      "question": "Dalam kondisi apa status kesiagaan dapat berubah menjadi status tanggap darurat?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-86",
+          "pasal_ref": "Pasal 86 ayat (1) dan (2)",
+          "justifikasi": "Secara langsung menyatakan bahwa status kesiagaan dapat berubah menjadi tanggap darurat apabila dampak karhutla semakin luas pada bidang sosial, budaya, dan ekonomi, serta penetapannya mengikuti mekanisme peraturan perundang-undangan yang berlaku."
+        },
+        {
+          "chunk_id": "bab-v-pasal-85",
+          "pasal_ref": "Pasal 85",
+          "justifikasi": "Menjadi rujukan bahwa kriteria teknis status kesiagaan dan darurat (termasuk ambang transisi) diatur lebih lanjut dengan Peraturan Menteri, sehingga melengkapi konteks jawaban meski tidak merinci kriteria teknisnya."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-86",
+        "bab-v-pasal-85"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q008",
+      "category": "penanggulangan",
+      "question": "Apa saja tahapan dan kegiatan dalam penyelenggaraan penanggulangan karhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-71",
+          "pasal_ref": "Pasal 71 ayat (1), (2), dan (3)",
+          "justifikasi": "Merinci 7 tahapan penanggulangan (deteksi dini hingga evakuasi-penyelamatan) pada ayat (1), 13 kegiatan konkret (mis. pemadaman langsung, pembuatan ilaran api, mopping up) pada ayat (2), dan rincian evakuasi-penyelamatan pada ayat (3), sehingga menjadi jawaban paling lengkap dan utama."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-71"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q009",
+      "category": "penanggulangan",
+      "question": "Apa tujuan dari penyelenggaraan penanggulangan karhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-72",
+          "pasal_ref": "Pasal 72 huruf a-e",
+          "justifikasi": "Secara eksplisit memuat 5 tujuan penyelenggaraan penanggulangan karhutla: akurasi data, gotong royong, pemadaman awal, mobilisasi cepat, dan pelayanan evakuasi-penyelamatan, yang menjawab langsung pertanyaan 'apa tujuan'."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-72"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q010",
+      "category": "evakuasi",
+      "question": "Apa yang dimaksud dengan Dukungan Evakuasi dan Penyelamatan, dan terhadap siapa/apa saja dukungan tersebut diberikan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-i-pasal-1",
+          "pasal_ref": "Pasal 1 angka 42",
+          "justifikasi": "Memuat definisi resmi 'Dukungan Evakuasi dan Penyelamatan' sebagai dukungan upaya membawa dan menyelamatkan korban manusia, tumbuhan, satwa, dan aset publik sebelum atau pada saat terjadi karhutla."
+        },
+        {
+          "chunk_id": "bab-v-pasal-71",
+          "pasal_ref": "Pasal 71 ayat (1) huruf g dan ayat (3)",
+          "justifikasi": "Merinci secara operasional bahwa evakuasi dan penyelamatan (ayat 1 huruf g) dilakukan terhadap korban manusia (penduduk sekitar/personil Dalkarhutla) sebagaimana disebut pada ayat (3), melengkapi definisi normatif di Pasal 1 dengan cakupan sasaran yang konkret."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-i-pasal-1",
+        "bab-v-pasal-71"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q011",
+      "category": "evakuasi",
+      "question": "Siapa yang bertanggung jawab melaksanakan dukungan evakuasi dan penyelamatan di tingkat lapangan, dan apa perlengkapan standar yang harus dimiliki regu untuk kegiatan tersebut?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-ii-pasal-20",
+          "pasal_ref": "Pasal 20 huruf d",
+          "justifikasi": "Menetapkan bahwa Koordinator Pemadaman dan Penanganan Pasca Kebakaran dalam organisasi Brigdalkarhutla bertanggung jawab atas tugas yang mencakup dukungan evakuasi dan penyelamatan, menjawab 'siapa yang bertanggung jawab' di tingkat lapangan."
+        },
+        {
+          "chunk_id": "bab-iii-pasal-45",
+          "pasal_ref": "Pasal 45 ayat (1) huruf f",
+          "justifikasi": "Menunjukkan bahwa dukungan evakuasi dan penyelamatan merupakan salah satu bidang pendidikan dan pelatihan SDM Dalkarhutla, sehingga relevan untuk menjelaskan kesiapan personel yang bertanggung jawab atas evakuasi."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-55",
+          "pasal_ref": "Pasal 55 ayat (1)",
+          "justifikasi": "Secara eksplisit menyebutkan '1 (satu) unit perlengkapan standar evakuasi dan penyelamatan sederhana' sebagai bagian dari perlengkapan regu wajib, menjawab langsung bagian pertanyaan tentang perlengkapan standar."
+        },
+        {
+          "chunk_id": "lampiran",
+          "pasal_ref": "Lampiran - Struktur Organisasi Brigade Pengendalian Kebakaran Hutan",
+          "justifikasi": "Menggambarkan struktur organisasi brigade tingkat KPH dan menegaskan bahwa Koordinator Penanggulangan dan Penanganan Pasca Karhut membawahi fungsi 'dukungan evakuasi dan penyelamatan', memperkuat jawaban mengenai penanggung jawab di lapangan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-ii-pasal-20",
+        "bab-iii-pasal-45",
+        "bab-iv-pasal-55",
+        "lampiran"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q012",
+      "category": "penanganan_pasca_karhutla",
+      "question": "Apa saja kegiatan yang dilakukan dalam penanganan pasca karhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-73",
+          "pasal_ref": "Pasal 73 ayat (1) dan (2)",
+          "justifikasi": "Merinci ruang lingkup penanganan pasca karhutla (pengawasan areal bekas terbakar, inventarisasi luas, penaksiran kerugian, koordinasi penanganan pasca) pada ayat (1), serta 9 kegiatan teknisnya (penaksiran luas, analisa vegetasi, investigasi sebab kebakaran, penyidikan, dsb.) pada ayat (2), sehingga menjadi jawaban utama dan paling lengkap."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-73"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q013",
+      "category": "penanganan_pasca_karhutla",
+      "question": "Apa tujuan dari penyelenggaraan penanganan pasca karhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-74",
+          "pasal_ref": "Pasal 74 huruf a-c",
+          "justifikasi": "Secara eksplisit memuat 3 tujuan penanganan pasca karhutla: memperoleh data/informasi area dan penyebab terbakar, pengawasan areal bekas terbakar, dan memberikan efek jera bagi pelaku yang sengaja/lalai menyebabkan karhutla."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-74"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q014",
+      "category": "koordinasi",
+      "question": "Melalui mekanisme apa saja koordinasi kerja dalam Dalkarhutla dilaksanakan, dan apa tujuannya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-76",
+          "pasal_ref": "Pasal 76 huruf a-b",
+          "justifikasi": "Memuat tujuan koordinasi kerja secara eksplisit: menyelaraskan/mensinergikan rencana aksi pencegahan-pemadaman-pasca karhutla, dan memperlancar gotong royong dalam pelaksanaannya."
+        },
+        {
+          "chunk_id": "bab-v-pasal-77",
+          "pasal_ref": "Pasal 77 huruf a-c",
+          "justifikasi": "Menjawab langsung 'melalui mekanisme apa' dengan menyebut 3 jalur tata hubungan kerja: Satgas Pengendalian Karhutla, Posko Krisis Dalkarhutla, dan Organisasi Dalkarhutla tiap unit pengelola."
+        },
+        {
+          "chunk_id": "bab-v-pasal-75",
+          "pasal_ref": "Pasal 75",
+          "justifikasi": "Menetapkan kewajiban seluruh instansi/pengelola hutan dan lahan untuk melakukan koordinasi kerja dalam perencanaan, pencegahan, pemadaman, dan penanganan pasca karhutla, sebagai konteks dasar sebelum menjelaskan tujuan dan mekanismenya."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-76",
+        "bab-v-pasal-77",
+        "bab-v-pasal-75"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q015",
+      "category": "koordinasi",
+      "question": "Apa itu Satgas Pengendali dan Posko Krisis Dalkarhutla, dan bagaimana keterkaitannya dengan status tanggap darurat?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-78",
+          "pasal_ref": "Pasal 78 ayat (1)-(4)",
+          "justifikasi": "Mewajibkan pengoperasian Satgas Pengendali di tiap tingkat (Pusat, Provinsi, Kabupaten/Kota, Unit Pengelolaan/Brigdalkarhutla) dalam rangka peningkatan koordinasi kerja, menjawab bagian 'apa itu Satgas Pengendali'."
+        },
+        {
+          "chunk_id": "bab-v-pasal-79",
+          "pasal_ref": "Pasal 79 ayat (1)-(4)",
+          "justifikasi": "Menjelaskan Posko Krisis Kebakaran Hutan dan Lahan di tiap level (Kabupaten/Kota, Provinsi, Nasional) yang diaktifkan saat terjadi krisis karhutla, dan menyebut Menteri sebagai penetap kondisi krisis."
+        },
+        {
+          "chunk_id": "bab-v-pasal-81",
+          "pasal_ref": "Pasal 81 ayat (1)-(2)",
+          "justifikasi": "Menjawab langsung bagian 'keterkaitan dengan status tanggap darurat': Posko Krisis otomatis terintegrasi dengan Posko Tanggap Darurat saat status tersebut ditetapkan, dan kembali normal saat masa tanggap darurat berakhir."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-78",
+        "bab-v-pasal-79",
+        "bab-v-pasal-81"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q016",
+      "category": "pengawasan",
+      "question": "Apa perbedaan antara pengawasan rutin dan pengawasan khusus dalam pelaksanaan Dalkarhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-viii-pasal-102",
+          "pasal_ref": "Pasal 102 huruf a-b",
+          "justifikasi": "Menjadi titik awal jawaban dengan menyebutkan pembagian pengawasan menjadi dua jenis: pengawasan rutin dan pengawasan khusus."
+        },
+        {
+          "chunk_id": "bab-viii-pasal-103",
+          "pasal_ref": "Pasal 103 ayat (1)-(2)",
+          "justifikasi": "Menjelaskan pengawasan rutin secara rinci: dilakukan oleh pejabat setingkat Eselon I untuk pembinaan kewilayahan terhadap koordinasi, integrasi, sinergisitas, dan sinkronisasi kegiatan di wilayah regional."
+        },
+        {
+          "chunk_id": "bab-viii-pasal-104",
+          "pasal_ref": "Pasal 104 ayat (1)-(3)",
+          "justifikasi": "Menjelaskan pengawasan khusus secara rinci: dilakukan oleh Tim Terpadu untuk mengawasi areal tertentu yang menurut Menteri perlu diawasi secara khusus, melengkapi perbandingan dengan pengawasan rutin."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-viii-pasal-102",
+        "bab-viii-pasal-103",
+        "bab-viii-pasal-104"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q017",
+      "category": "pengawasan",
+      "question": "Siapa yang berwenang melakukan pengawasan terhadap Manggala Agni, Satuan Kerja Dalkarhut Provinsi, Kabupaten/Kota, dan Unit Pengelolaan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-viii-pasal-106",
+          "pasal_ref": "Pasal 106 ayat (1)-(5)",
+          "justifikasi": "Menjawab langsung dan lengkap seluruh bagian pertanyaan: Direktur Jenderal (Manggala Agni Pusat/Daops), Gubernur/Eselon I provinsi, Bupati/Walikota/Eselon I kab-kota, serta rincian kewenangan pengawasan pada berbagai jenis unit pengelolaan (KPH, izin pemanfaatan hutan, IPPKH, hutan kemasyarakatan, lahan usaha pertanian masyarakat)."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-viii-pasal-106"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q018",
+      "category": "pelaporan",
+      "question": "Apa saja jenis pelaporan Dalkarhutla, dan informasi apa yang wajib dimuat di dalamnya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-viii-pasal-100",
+          "pasal_ref": "Pasal 100 ayat (1)-(5)",
+          "justifikasi": "Menjelaskan secara lengkap dua jenis laporan (insidentil dan rutin), isi minimal masing-masing laporan, kewajiban penyampaian berjenjang, serta rujukan Peraturan Dirjen tentang format pelaporan, sehingga menjawab seluruh aspek pertanyaan."
+        },
+        {
+          "chunk_id": "bab-viii-pasal-99",
+          "pasal_ref": "Pasal 99 ayat (1)-(2)",
+          "justifikasi": "Menjadi dasar kewajiban pelaporan dan pengawasan berjenjang serta menyebutkan 4 aspek yang dilaporkan/diawasi (keorganisasian, SDM, sarpras, operasional), melengkapi konteks sebelum rincian jenis laporan di Pasal 100."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-viii-pasal-100",
+        "bab-viii-pasal-99"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q019",
+      "category": "penghargaan_dan_sanksi",
+      "question": "Kepada siapa penghargaan dan sanksi dalam Dalkarhutla diberikan, dan apa dasar pemberiannya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-ix-pasal-107",
+          "pasal_ref": "Pasal 107 ayat (1)-(2)",
+          "justifikasi": "Menjelaskan bahwa penghargaan diberikan kepada Organisasi Pelaksana Dalkarhutla yang melaksanakan kewajiban penyiapan organisasi, SDM, sarpras, dan operasional di wilayah kerjanya, dengan tata cara diatur lebih lanjut dalam Peraturan Menteri."
+        },
+        {
+          "chunk_id": "bab-ix-pasal-108",
+          "pasal_ref": "Pasal 108 ayat (1)-(3)",
+          "justifikasi": "Menjelaskan sisi sebaliknya: sanksi diberlakukan kepada Organisasi Pelaksana yang TIDAK melaksanakan kewajiban yang sama, dengan dasar hukum mengacu pada peraturan perundang-undangan terkait lingkungan hidup dan kehutanan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-ix-pasal-107",
+        "bab-ix-pasal-108"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q020",
+      "category": "pembiayaan",
+      "question": "Dari sumber mana saja pembiayaan kegiatan Dalkarhutla diperoleh, dan siapa yang wajib mengalokasikannya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-x-pasal-109",
+          "pasal_ref": "Pasal 109 ayat (1)-(6)",
+          "justifikasi": "Satu-satunya pasal yang mengatur pembiayaan secara menyeluruh: sumber dana (APBN, APBD, dana tidak mengikat), bentuk dana (on-call budget, multi years budget, bantuan sosial), serta kewajiban alokasi oleh Kementerian LHK, Pemerintah Provinsi/Kabupaten-Kota, dan Unit Pengelolaan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-x-pasal-109"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q021",
+      "category": "pengembangan_inovasi",
+      "question": "Apa saja contoh inovasi di bidang pencegahan, penanggulangan, penanganan pasca karhutla, dan dukungan evakuasi-penyelamatan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-vi-pasal-91",
+          "pasal_ref": "Pasal 91 huruf a-e",
+          "justifikasi": "Menetapkan 5 bidang pengembangan inovasi Dalkarhutla (pencegahan, penanggulangan, penanganan pasca, dukungan evakuasi-penyelamatan, dukungan manajemen) sebagai kerangka sebelum rincian contoh di Pasal 92."
+        },
+        {
+          "chunk_id": "bab-vi-pasal-92",
+          "pasal_ref": "Pasal 92 ayat (1)-(5)",
+          "justifikasi": "Merinci contoh konkret inovasi pada tiap bidang yang ditanyakan: PLTB dan sistem peringatan dini (pencegahan), teknik pemadaman api gambut dan modifikasi cuaca (penanggulangan), teknik rehabilitasi areal bekas kebakaran (pasca), serta teknik evakuasi korban manusia/tumbuhan-satwa/aset (evakuasi-penyelamatan)."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-vi-pasal-91",
+        "bab-vi-pasal-92"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q022",
+      "category": "pemberdayaan_masyarakat",
+      "question": "Bagaimana bentuk pemberdayaan masyarakat dalam kegiatan Dalkarhutla, termasuk pembentukan Masyarakat Peduli Api (MPA)?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-vii-pasal-94",
+          "pasal_ref": "Pasal 94",
+          "justifikasi": "Menetapkan kewajiban Pemerintah, Pemerintah Provinsi, Kabupaten/Kota, dan Unit Pengelolaan untuk melakukan pemberdayaan masyarakat dalam kegiatan Dalkarhutla, sebagai dasar hukum dari pertanyaan."
+        },
+        {
+          "chunk_id": "bab-vii-pasal-96",
+          "pasal_ref": "Pasal 96 ayat (1)-(6)",
+          "justifikasi": "Merinci bentuk kegiatan pemberdayaan (pelatihan, penguatan kelembagaan, fasilitasi, penyuluhan) dan secara spesifik menjelaskan tahapan pembentukan Masyarakat Peduli Api (MPA) pada ayat (3) huruf b dan ayat (4), menjawab langsung bagian kedua pertanyaan."
+        },
+        {
+          "chunk_id": "bab-vii-pasal-95",
+          "pasal_ref": "Pasal 95 huruf a-f",
+          "justifikasi": "Menjelaskan prinsip-prinsip pemberdayaan masyarakat (penguatan kemampuan, penciptaan iklim kondusif, perlindungan kepentingan masyarakat) yang mendasari bentuk kegiatan pada Pasal 96, melengkapi konteks jawaban."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-vii-pasal-94",
+        "bab-vii-pasal-96",
+        "bab-vii-pasal-95"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q023",
+      "category": "organisasi_dalkarhutla",
+      "question": "Berdasarkan apa Organisasi Dalkarhutla dibentuk, dan apa tanggung jawab masing-masing tingkat pemerintahan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-ii-pasal-5",
+          "pasal_ref": "Pasal 5 ayat (1)-(2)",
+          "justifikasi": "Menjelaskan bahwa Organisasi Dalkarhutla dibentuk berdasarkan dua dasar: Tingkat Pemerintahan dan Tingkat Pengelolaan, menjawab langsung bagian pertama pertanyaan."
+        },
+        {
+          "chunk_id": "bab-ii-pasal-6",
+          "pasal_ref": "Pasal 6 ayat (1)-(4)",
+          "justifikasi": "Merinci tanggung jawab tiap tingkat Organisasi Dalkarhutla Tingkat Pemerintahan: Pemerintah (nasional), Pemerintah Provinsi (wilayah provinsi), dan Pemerintah Kabupaten/Kota (wilayah kab/kota), menjawab bagian kedua pertanyaan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-ii-pasal-5",
+        "bab-ii-pasal-6"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q024",
+      "category": "sarana_prasarana",
+      "question": "Apa saja perlengkapan standar regu pengendalian karhutla di lapangan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iv-pasal-55",
+          "pasal_ref": "Pasal 55 ayat (1)-(2)",
+          "justifikasi": "Merinci secara spesifik perlengkapan regu: 2 unit tenda, 1 set peralatan perbengkelan standar, 2 unit peralatan P3K standar, 1 unit peralatan penerangan, 1 unit peralatan masak, dan 1 unit perlengkapan standar evakuasi-penyelamatan sederhana, serta spesifikasi umum yang mengikuti kegiatan berisiko kecelakaan kerja tinggi."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iv-pasal-55"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q025",
+      "category": "sumberdaya_manusia",
+      "question": "Apa saja bidang pendidikan dan pelatihan bagi SDM Dalkarhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iii-pasal-45",
+          "pasal_ref": "Pasal 45 ayat (1) huruf a-h",
+          "justifikasi": "Merinci 8 bidang pendidikan dan pelatihan SDM Dalkarhutla: pemberdayaan masyarakat, penyadartahuan/kampanye pencegahan, teknis pencegahan, teknis pemadaman, penanganan pasca kebakaran, dukungan evakuasi-penyelamatan, dukungan manajemen, dan manajemen dalkarhutla, yang menjawab pertanyaan secara lengkap."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iii-pasal-45"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q026",
+      "category": "organisasi_dalkarhutla",
+      "question": "Siapa yang memimpin dan menjadi anggota Satgas Pengendali Nasional Penanganan Kebakaran Hutan dan Lahan, serta apa fungsinya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-ii-pasal-8",
+          "pasal_ref": "Pasal 8 ayat (1)-(5)",
+          "justifikasi": "Satu-satunya pasal yang merinci Satgas Pengendali Nasional: bersifat ad-hoc dan ditetapkan Menteri (ayat 1-2), diketuai Menteri dengan anggota lintas kementerian/lembaga seperti BNPB, ATR/BPN, TNI, Polri, BMKG (ayat 3), berkedudukan di KLHK dengan fungsi koordinatif perencanaan-pengorganisasian-operasional-pengawasan-evaluasi (ayat 4), dan dapat membentuk Posko Krisis Nasional (ayat 5)."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-ii-pasal-8"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q027",
+      "category": "organisasi_dalkarhutla",
+      "question": "Bagaimana struktur tingkatan organisasi Manggala Agni, dan kepada siapa masing-masing tingkat bertanggung jawab?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-ii-pasal-9",
+          "pasal_ref": "Pasal 9 ayat (1)-(2)",
+          "justifikasi": "Menetapkan bahwa Manggala Agni adalah pelaksana fungsi operasional Dalkarhutla Pemerintah dan terdiri dari 3 tingkat: Pusat, Regional, dan Daerah Operasi (Daops), menjawab bagian pertama pertanyaan."
+        },
+        {
+          "chunk_id": "bab-ii-pasal-10",
+          "pasal_ref": "Pasal 10 ayat (1)-(2)",
+          "justifikasi": "Menjelaskan Manggala Agni Pusat berkedudukan di KLHK, dipimpin Direktur, dan bertanggung jawab kepada Direktur Jenderal."
+        },
+        {
+          "chunk_id": "bab-ii-pasal-11",
+          "pasal_ref": "Pasal 11",
+          "justifikasi": "Menjelaskan Manggala Agni Regional dipimpin Kepala Brigdalkarhutla UPT Pusat dan bertanggung jawab kepada Direktur Jenderal."
+        },
+        {
+          "chunk_id": "bab-ii-pasal-12",
+          "pasal_ref": "Pasal 12 ayat (1)-(6)",
+          "justifikasi": "Menjelaskan Daops Manggala Agni sebagai pelaksana operasional lapangan, dipimpin Kepala Daops, bertanggung jawab kepada Manggala Agni Pusat, dengan wilayah kerja bisa lintas kabupaten/kota, melengkapi jawaban hierarki tanggung jawab secara utuh."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-ii-pasal-9",
+        "bab-ii-pasal-10",
+        "bab-ii-pasal-11",
+        "bab-ii-pasal-12"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q028",
+      "category": "organisasi_dalkarhutla",
+      "question": "Bagaimana pembentukan dan keanggotaan Satgas Pengendali Penanganan Kebakaran Hutan dan Lahan di tingkat Provinsi dan Kabupaten/Kota?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-ii-pasal-13",
+          "pasal_ref": "Pasal 13 ayat (1)-(2)",
+          "justifikasi": "Menjadi dasar bahwa Organisasi Dalkarhutla Pemerintah Provinsi terdiri dari fungsi koordinatif dan operasional, sebagai konteks sebelum rincian Satgas pada Pasal 14."
+        },
+        {
+          "chunk_id": "bab-ii-pasal-14",
+          "pasal_ref": "Pasal 14 ayat (1)-(6)",
+          "justifikasi": "Merinci pembentukan Satgas Pengendali Provinsi: ditetapkan Gubernur, diketuai Gubernur dengan anggota BAPPEDA/BPBD/BLHD/Dinas Teknis/Manggala Agni/TNI-Polri, berkedudukan di Kantor Provinsi, dan wajib membentuk Posko Krisis Provinsi — menjawab langsung bagian provinsi."
+        },
+        {
+          "chunk_id": "bab-ii-pasal-16",
+          "pasal_ref": "Pasal 16 ayat (1)-(6)",
+          "justifikasi": "Merinci pembentukan Satgas Pengendali Kabupaten/Kota secara paralel: ditetapkan dan diketuai Bupati/Walikota dengan anggota lintas SKPD, MPA, Kecamatan/Desa, dan wajib membentuk Posko Krisis Kab/Kota — menjawab langsung bagian kabupaten/kota."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-ii-pasal-13",
+        "bab-ii-pasal-14",
+        "bab-ii-pasal-16"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q029",
+      "category": "organisasi_dalkarhutla",
+      "question": "Siapa saja yang wajib membentuk Organisasi Brigdalkarhutla, dan apa saja jenis Brigdalkarhutla yang diatur?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-ii-pasal-18",
+          "pasal_ref": "Pasal 18 ayat (1)-(2)",
+          "justifikasi": "Menetapkan pihak-pihak yang wajib membentuk Organisasi Brigdalkarhutla (UPTD Dalkarhutla, UPTD Tahura, KPHP/KPHL/KPHK, Perum Perhutani, pemegang IUPHHK), dan merujuk struktur organisasi pada Lampiran."
+        },
+        {
+          "chunk_id": "bab-ii-pasal-19",
+          "pasal_ref": "Pasal 19 huruf a-f",
+          "justifikasi": "Merinci 6 jenis Brigdalkarhutla yang dimaksud dalam Pasal 18 (Brigdalkar UPTD Dalkarhutla, UPTD Tahura, KPHP/KPHL/KPHK, IUPHHK dalam hutan alam, IUPHHK dalam HTI/HTHR, dan IPPKH), menjawab langsung bagian kedua pertanyaan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-ii-pasal-18",
+        "bab-ii-pasal-19"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q030",
+      "category": "organisasi_dalkarhutla",
+      "question": "Siapa yang wajib memfasilitasi pembentukan kelompok Masyarakat Peduli Api (MPA), dan bagaimana struktur kepengurusannya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-ii-pasal-22",
+          "pasal_ref": "Pasal 22 ayat (1)-(3)",
+          "justifikasi": "Menetapkan 8 kategori pemegang izin/pengelola (IUPK, IUPJL, Hutan Kemasyarakatan, Hutan Desa, Hutan Adat, Hutan Hak, KHDTK, kelompok tani) yang wajib memfasilitasi organisasi MPA, serta komposisi minimal tiap kelompok (2 regu x 15 anggota), menjawab langsung kedua bagian pertanyaan."
+        },
+        {
+          "chunk_id": "bab-ii-pasal-23",
+          "pasal_ref": "Pasal 23 ayat (1)-(2)",
+          "justifikasi": "Merinci struktur kepengurusan internal MPA: Ketua, Sekretaris merangkap Bendahara, dan Kepala Regu beserta tugas masing-masing, melengkapi jawaban tentang struktur kepengurusan yang belum dirinci di Pasal 22."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-ii-pasal-22",
+        "bab-ii-pasal-23"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q031",
+      "category": "sumberdaya_manusia",
+      "question": "Apa tujuan pemenuhan sumberdaya manusia Dalkarhutla dan tujuan peningkatan kapasitas sumberdaya manusia Dalkarhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iii-pasal-26",
+          "pasal_ref": "Pasal 26 huruf a-b",
+          "justifikasi": "Menjadi kerangka awal yang membagi dukungan SDM Dalkarhutla menjadi dua aspek: pemenuhan SDM dan peningkatan kapasitas SDM, sebelum tujuan masing-masing dirinci di Pasal 27 dan 28."
+        },
+        {
+          "chunk_id": "bab-iii-pasal-27",
+          "pasal_ref": "Pasal 27 huruf a-b",
+          "justifikasi": "Menjawab langsung tujuan pemenuhan SDM: meningkatkan daya jangkau Dalkarhutla ke tingkat lapangan dan memenuhi kewajiban sebagai warga negara yang patuh."
+        },
+        {
+          "chunk_id": "bab-iii-pasal-28",
+          "pasal_ref": "Pasal 28 huruf a-b",
+          "justifikasi": "Menjawab langsung tujuan peningkatan kapasitas SDM: meningkatkan efisiensi-efektifitas Dalkarhutla dan memenuhi target komitmen nasional/regional/internasional."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iii-pasal-26",
+        "bab-iii-pasal-27",
+        "bab-iii-pasal-28"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q032",
+      "category": "sumberdaya_manusia",
+      "question": "Berapa jumlah minimal anggota Regu Inti Pengendali Kebakaran Hutan pada Kesatuan Pengelolaan Hutan (KPH), dan apa syarat kompetensinya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iii-pasal-31",
+          "pasal_ref": "Pasal 31 ayat (1)-(3)",
+          "justifikasi": "Menetapkan kewajiban KPHP/KPHL/KPHK/KPH Perum Perhutani menyiapkan SDM Dalkarhutla dan membaginya menjadi Regu Inti dan Regu Perbantuan, sebagai dasar rincian jumlah di Pasal 32."
+        },
+        {
+          "chunk_id": "bab-iii-pasal-32",
+          "pasal_ref": "Pasal 32 ayat (1)-(4)",
+          "justifikasi": "Menjawab langsung pertanyaan: minimal 1 kepala regu + 14 anggota regu, wajib bersertifikat kompetensi, dengan ketentuan minimal 1 regu inti per KPHP/KPHL/KPHK dan 1 regu inti per BKPH untuk Perum Perhutani."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iii-pasal-31",
+        "bab-iii-pasal-32"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q033",
+      "category": "sumberdaya_manusia",
+      "question": "Bagaimana ketentuan jumlah Regu Inti Pengendali Kebakaran Hutan bagi pemegang IUPHHK/IUPHHBK berdasarkan luas area kerjanya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iii-pasal-34",
+          "pasal_ref": "Pasal 34 ayat (1)-(3)",
+          "justifikasi": "Menetapkan kewajiban pemegang IUPHHK/IUPHHBK/IPPKH menyiapkan SDM Dalkarhutla dalam bentuk Regu Inti dan Regu Pendukung, sebagai dasar sebelum rincian jumlah berdasarkan luas di Pasal 37-38."
+        },
+        {
+          "chunk_id": "bab-iii-pasal-36",
+          "pasal_ref": "Pasal 36",
+          "justifikasi": "Menetapkan kewajiban dasar setiap unit manajemen/distrik/sektor menempatkan sekurang-kurangnya 1 Regu Inti, menjadi basis sebelum penambahan jumlah regu sesuai luas pada Pasal 37 dan 38."
+        },
+        {
+          "chunk_id": "bab-iii-pasal-37",
+          "pasal_ref": "Pasal 37 ayat (1)-(3)",
+          "justifikasi": "Merinci jumlah Regu Inti untuk hutan alam/IPPKH berdasarkan rentang luas (hingga 50.000 ha = sesuai Pasal 36; >50.000-100.000 ha = minimal 2 regu; dst.), menjawab langsung inti pertanyaan tentang ketentuan luas."
+        },
+        {
+          "chunk_id": "bab-iii-pasal-38",
+          "pasal_ref": "Pasal 38 ayat (1)-(4)",
+          "justifikasi": "Merinci jumlah Regu Inti untuk HTI/HTHR berdasarkan rentang luas yang berbeda (hingga 20.000 ha, 20.000-40.000 ha = 2 regu, 40.000-60.000 ha = 3 regu, dst.), melengkapi jawaban untuk kategori izin HTI/HTHR yang ambang luasnya berbeda dari Pasal 37."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iii-pasal-34",
+        "bab-iii-pasal-36",
+        "bab-iii-pasal-37",
+        "bab-iii-pasal-38"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q034",
+      "category": "sarana_prasarana",
+      "question": "Apa tujuan pemenuhan sarana prasarana (sarpras) Dalkarhutla dan tujuan peningkatan kapasitas sarpras Dalkarhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iv-pasal-46",
+          "pasal_ref": "Pasal 46 huruf a-b",
+          "justifikasi": "Menjadi kerangka awal yang membagi dukungan sarpras Dalkarhutla menjadi pemenuhan sarpras dan peningkatan kapasitas sarpras, paralel dengan struktur SDM pada Pasal 26, sebelum tujuan masing-masing dirinci."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-47",
+          "pasal_ref": "Pasal 47 huruf a-b",
+          "justifikasi": "Menjawab langsung tujuan pemenuhan sarpras: meningkatkan daya jangkau Dalkarhutla ke tingkat lapangan dan memenuhi kewajiban sebagai warga negara patuh."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-48",
+          "pasal_ref": "Pasal 48 huruf a-b",
+          "justifikasi": "Menjawab langsung tujuan peningkatan kapasitas sarpras: meningkatkan efisiensi-efektifitas Dalkarhutla dan memenuhi target komitmen nasional/regional/internasional."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iv-pasal-46",
+        "bab-iv-pasal-47",
+        "bab-iv-pasal-48"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q035",
+      "category": "sarana_prasarana",
+      "question": "Apa saja sarana prasarana minimal yang wajib disiapkan untuk Posko Krisis Kebakaran Hutan dan Lahan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iv-pasal-49",
+          "pasal_ref": "Pasal 49",
+          "justifikasi": "Menetapkan kewajiban Pemerintah, Pemerintah Provinsi, dan Pemerintah Kabupaten/Kota menyiapkan sarpras untuk Satgas Pengendali dan Posko Krisis, sebagai dasar hukum sebelum rincian sarpras pada Pasal 50."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-50",
+          "pasal_ref": "Pasal 50 ayat (1)-(2)",
+          "justifikasi": "Merinci sarpras Posko Krisis secara spesifik: ruang khusus posko dengan meja-kursi, laptop/komputer/printer/layar, mesin faksimili, jaringan internet, dan sarana komunikasi, menjawab langsung inti pertanyaan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iv-pasal-49",
+        "bab-iv-pasal-50"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q036",
+      "category": "sarana_prasarana",
+      "question": "Apa saja jenis sarana prasarana pencegahan kebakaran hutan yang wajib disiapkan Brigdalkarhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iv-pasal-51",
+          "pasal_ref": "Pasal 51 ayat (1)-(2)",
+          "justifikasi": "Menetapkan kewajiban KPHP/KPHL/KPHK/pemegang izin menyiapkan sarpras Brigdalkarhutla yang terbagi menjadi sarpras pencegahan, sarpras pemadaman, dan sarpras lainnya, menjadi konteks kerangka sebelum rincian Pasal 52."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-52",
+          "pasal_ref": "Pasal 52 ayat (1)-(2)",
+          "justifikasi": "Merinci langsung 6 jenis sarpras pencegahan: penyadartahuan, keteknikan pencegahan, pengelolaan kanal gambut, posko krisis, peringatan dini, dan deteksi dini, menjawab inti pertanyaan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iv-pasal-51",
+        "bab-iv-pasal-52"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q037",
+      "category": "sarana_prasarana",
+      "question": "Apa saja perlengkapan pribadi dan peralatan regu yang wajib dimiliki personel pemadam kebakaran hutan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iv-pasal-53",
+          "pasal_ref": "Pasal 53 huruf a-f",
+          "justifikasi": "Menjadi kerangka sarpras pemadaman yang membagi menjadi perlengkapan pribadi, perlengkapan regu, peralatan regu, kendaraan khusus, sarana data-komunikasi, dan sarana transportasi, sebagai dasar sebelum rincian di Pasal 54 dan 56."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-54",
+          "pasal_ref": "Pasal 54",
+          "justifikasi": "Merinci langsung perlengkapan pribadi minimal (topi pengaman, lampu kepala, kacamata, masker, sarung tangan, sepatu/baju pemadam, dll.) sejumlah 15 set per regu, menjawab bagian pertama pertanyaan."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-56",
+          "pasal_ref": "Pasal 56 ayat (1)-(2)",
+          "justifikasi": "Merinci peralatan regu berupa peralatan tangan (kapak, pulaski, pacul, garu, gepyok, dll.) dan peralatan mekanis, menjawab bagian kedua pertanyaan."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iv-pasal-53",
+        "bab-iv-pasal-54",
+        "bab-iv-pasal-56"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q038",
+      "category": "sarana_prasarana",
+      "question": "Apa saja jenis dan jumlah minimal kendaraan khusus serta sarana transportasi-komunikasi yang wajib dimiliki satu regu pemadam?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-iv-pasal-58",
+          "pasal_ref": "Pasal 58 ayat (1)-(2)",
+          "justifikasi": "Menjawab langsung kewajiban kendaraan khusus roda 4: minimal 1 mobil pemadam dan 1 mobil tanki per regu, dengan standarisasi mengikuti peraturan perundang-undangan."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-59",
+          "pasal_ref": "Pasal 59 huruf a-e",
+          "justifikasi": "Merinci sarana pengolahan data dan komunikasi minimal per regu: GPS, radio genggam, radio mobil, megaphone, dan alat komunikasi tradisional."
+        },
+        {
+          "chunk_id": "bab-iv-pasal-60",
+          "pasal_ref": "Pasal 60 huruf a-c",
+          "justifikasi": "Merinci sarana transportasi minimal per regu: kendaraan roda dua lapangan, kendaraan roda empat untuk logistik/pengangkut peralatan, dan/atau speed boat sesuai kondisi wilayah kerja."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-iv-pasal-58",
+        "bab-iv-pasal-59",
+        "bab-iv-pasal-60"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q039",
+      "category": "perencanaan",
+      "question": "Apa saja dokumen perencanaan Dalkarhutla yang wajib ditetapkan oleh setiap pimpinan instansi dan unit pengelola?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-68",
+          "pasal_ref": "Pasal 68 ayat (1)-(4)",
+          "justifikasi": "Satu-satunya pasal yang merinci dokumen perencanaan Dalkarhutla secara eksplisit: Rencana Kerja Tahunan/Operasional (RKO), Standar Kegiatan dan Biaya (SKB)/Standar Biaya Keluaran (SBK), Rencana Kerja dan Anggaran, Rencana Kontingensi, dan dokumen relevan lainnya, serta menegaskan kewajiban setiap pimpinan instansi/unit pengelola menetapkannya (ayat 4)."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-68"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q040",
+      "category": "pengawasan",
+      "question": "Bagaimana mekanisme evaluasi kinerja dan uji kepatuhan dalam pelaksanaan Dalkarhutla, serta apa kategori penilaiannya?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-viii-pasal-101",
+          "pasal_ref": "Pasal 101 ayat (1)-(2)",
+          "justifikasi": "Menyebutkan bahwa evaluasi kinerja Dalkarhutla dapat dilakukan untuk meningkatkan kinerja bidang Dalkarhutla, dengan petunjuk pelaksanaannya diatur lebih lanjut oleh Peraturan Dirjen, menjawab bagian pertama pertanyaan."
+        },
+        {
+          "chunk_id": "bab-viii-pasal-105",
+          "pasal_ref": "Pasal 105 ayat (1)-(4)",
+          "justifikasi": "Menjawab langsung bagian kedua pertanyaan: Direktur Jenderal dapat memerintahkan uji kepatuhan, dengan 4 kategori penilaian (patuh 85-100, cukup patuh 65-<85, kurang patuh 50-<65, tidak patuh <50), dan hasilnya menjadi dasar pembinaan/penghargaan/sanksi."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-viii-pasal-101",
+        "bab-viii-pasal-105"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q041",
+      "category": "kerangka_dalkarhutla",
+      "question": "Apa saja kegiatan utama yang paling sedikit harus ada dalam pelaksanaan Dalkarhutla?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-v-pasal-65",
+          "pasal_ref": "Pasal 65 huruf a-f",
+          "justifikasi": "Memuat secara eksplisit 6 kegiatan utama Dalkarhutla: perencanaan, penyelenggaraan pencegahan, penyelenggaraan penanggulangan, penyelenggaraan penanganan pasca kebakaran, koordinasi kerja, dan status kesiagaan — menjawab langsung pertanyaan dan menjadi struktur induk dari Pasal 66-90."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-v-pasal-65"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q042",
+      "category": "konsep_dasar",
+      "question": "Apa dasar hukum (konsideran) ditetapkannya Peraturan Menteri LHK tentang Pengendalian Kebakaran Hutan dan Lahan ini?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "pembukaan",
+          "pasal_ref": "Bagian Menimbang dan Mengingat",
+          "justifikasi": "Satu-satunya chunk yang memuat konsideran 'Menimbang' (empat poin pertimbangan terkait PP No. 4/2001 dan PP No. 45/2004) dan 'Mengingat' (16 peraturan perundang-undangan rujukan), yang secara langsung menjawab pertanyaan tentang dasar hukum peraturan ini."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "pembukaan"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    },
+    {
+      "question_id": "Q043",
+      "category": "konsep_dasar",
+      "question": "Peraturan apa yang dicabut dengan berlakunya Peraturan Menteri ini, dan kapan peraturan ini mulai berlaku serta ditetapkan?",
+      "relevant_chunks": [
+        {
+          "chunk_id": "bab-xi-pasal-110",
+          "pasal_ref": "Pasal 110",
+          "justifikasi": "Menjawab langsung bagian pertama pertanyaan: Peraturan Menteri Kehutanan Nomor P.12/Menhut-II/2009 tentang Pengendalian Kebakaran Hutan dicabut dan dinyatakan tidak berlaku sejak Peraturan Menteri ini berlaku."
+        },
+        {
+          "chunk_id": "bab-xi-pasal-111",
+          "pasal_ref": "Pasal 111",
+          "justifikasi": "Menjawab langsung bagian kedua pertanyaan: Peraturan Menteri ini mulai berlaku pada tanggal diundangkan."
+        },
+        {
+          "chunk_id": "penutup",
+          "pasal_ref": "Bagian Penutup",
+          "justifikasi": "Memuat tanggal dan tempat penetapan (15 Maret 2016, Jakarta) oleh Menteri LHK Siti Nurbaya, serta tanggal pengundangan (18 April 2016) oleh Dirjen Peraturan Perundang-undangan Kemenkumham, melengkapi jawaban 'kapan ditetapkan' yang tidak dirinci di Pasal 111."
+        }
+      ],
+      "relevant_chunk_ids": [
+        "bab-xi-pasal-110",
+        "bab-xi-pasal-111",
+        "penutup"
+      ],
+      "validasi": "belum divalidasi ahli substansi"
+    }
+  ]
+}
