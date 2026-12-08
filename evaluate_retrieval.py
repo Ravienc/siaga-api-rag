@@ -2,7 +2,7 @@
 evaluate_retrieval.py
 
 Evaluasi otomatis retrieval RAG menggunakan Precision@k, Recall@k, dan F1@k.
-Mengambil 46 pertanyaan (atau seluruh pertanyaan yang tersedia) dari
+Memakai seluruh pertanyaan di
 ground_truth_karhutla.json dan melakukan retrieval langsung ke ChromaDB.
 
 Jalankan:
@@ -34,7 +34,6 @@ from langchain_chroma import Chroma
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 
-# Samakan konfigurasi ini dengan app.py dan ingest.py.
 CHROMA_DIR = "./chroma_db"
 COLLECTION_NAME = "rag_dalkarhutla"
 EMBEDDING_MODEL = "models/gemini-embedding-001"
@@ -57,7 +56,7 @@ def parse_args():
         nargs="+",
         type=int,
         default=DEFAULT_KS,
-        help="Daftar nilai k (default: 3 4 5 6)",
+        help="Daftar nilai k (default: 1 2 3 4 5 6)",
     )
     parser.add_argument(
         "--output-dir",

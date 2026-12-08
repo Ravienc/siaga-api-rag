@@ -33,7 +33,6 @@ class RagApp:
         self.hubungkan()
         root.after(50, self.baca_antrean)
 
-    # ---------- tampilan ----------
     def buat_sidebar(self):
         samping = ttk.Frame(self.root, padding=10)
         samping.pack(side="left", fill="y")
@@ -100,7 +99,6 @@ class RagApp:
         widget.delete("1.0", "end")
         widget.config(state="disabled")
 
-    # ---------- kerja di thread ----------
     def hubungkan(self):
         self.kirim_btn.config(state="disabled")
         self.status.config(text="Menghubungkan ke vector store...")
@@ -135,7 +133,6 @@ class RagApp:
     def lapor_coba_ulang(self, ke, total):
         self.antrean.put(("status", f"Server sibuk, mencoba lagi ({ke}/{total})..."))
 
-    # ---------- event dari pengguna ----------
     def kirim(self, event=None):
         pertanyaan = self.entry.get().strip()
         if not pertanyaan or self.sibuk or self.asisten is None:

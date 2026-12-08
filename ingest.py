@@ -1,17 +1,4 @@
-"""
-ingest.py
-=========
-Membangun / memperbarui vector store (ChromaDB, persisten di disk) dari
-chunk-chunk RAG (pasal peraturan, prediksi XGBoost, cluster HDBSCAN) yang
-sudah berbentuk JSON sesuai `skema_rag_terpadu.json`.
-
-Jalankan skrip ini SEKALI DI AWAL, dan jalankan ULANG setiap kali ada file
-chunk baru/berubah (mis. setelah `rag_chunks.json`, atau file hasil
-`csv_to_rag_chunks.py` untuk xgboost/hdbscan, diperbarui). Proses embedding
-hanya terjadi di sini — bukan saat chat di Streamlit — supaya aplikasi
-chat-nya cepat.
-
-Pemakaian:
+"""Memasukkan chunk JSON ke ChromaDB. Jalankan ulang setiap file chunk berubah:
     python ingest.py
 """
 import json
@@ -23,20 +10,17 @@ from langchain_core.documents import Document
 from rag.config import Pengaturan
 from rag.koneksi import buat_vectorstore
 
-# Daftar file JSON chunk yang akan di-index.
-# - rag_chunks.json            -> chunk pasal peraturan (sudah ada)
-# - rag_chunks_xgboost.json    -> aktifkan setelah dijalankan csv_to_rag_chunks.py --jenis prediksi_xgboost
-# - rag_chunks_hdbscan.json    -> aktifkan setelah dijalankan csv_to_rag_chunks.py --jenis cluster_hdbscan
+# File yang belum ada dilewati.
 SUMBER_CHUNK = [
     "rag_chunks.json",
     "rag_chunks_xgboost.json",
     "rag_chunks_hdbscan.json",
 ]
 
-BATCH_SIZE = 20          # kecilkan kalau masih kena rate limit free tier
-JEDA_ANTAR_BATCH = 2     # detik, jeda antar batch supaya tidak langsung mentok limit
-MAX_RETRY = 5            # percobaan ulang per batch kalau kena 429
-JEDA_RETRY = 45          # detik, free tier limitnya per menit jadi cukup tunggu ~45-60s
+BATCH_SIZE = 20          # kecilkan kalau kena rate limit
+JEDA_ANTAR_BATCH = 2     # detik
+MAX_RETRY = 5            # percobaan ulang per batch saat 429
+JEDA_RETRY = 45          # detik, limit free tier dihitung per menit
 
 
 def tambah_dengan_retry(vectorstore, batch_docs, batch_ids):
@@ -73,9 +57,8 @@ def muat_chunk(paths):
 
 
 def chunk_ke_document(chunk):
-    """Ubah 1 chunk (dict sesuai skema_rag_terpadu.json) jadi langchain Document.
-    Metadata WAJIB di-flatten (scalar saja) karena Chroma tidak menerima
-    None atau dict/list bersarang sebagai nilai metadata."""
+    """Ubah 1 chunk jadi Document. Metadata dibuat datar karena Chroma
+    tidak menerima None, dict, atau list."""
     metadata = {}
     for key in ("chunk_id", "jenis", "sumber", "konteks"):
         if chunk.get(key) is not None:
@@ -96,8 +79,7 @@ def chunk_ke_document(chunk):
         if isinstance(val, (str, int, float, bool)):
             metadata[f"entitas_{key}"] = val
 
-    # Simpan JSON lengkap chunk sebagai string, supaya UI chat bisa
-    # menampilkan rincian ayat/poin/hasil model kalau diperlukan.
+    # JSON lengkap disimpan untuk menampilkan rincian ayat/poin bila perlu.
     metadata["_raw_json"] = json.dumps(chunk, ensure_ascii=False)
 
     teks = chunk.get("teks_rag") or chunk.get("isi") or ""
@@ -114,8 +96,7 @@ def main():
 
     vectorstore = buat_vectorstore(Pengaturan().api_key)
 
-    # Lewati id yang sudah ter-index sebelumnya (hemat quota kalau proses
-    # sempat berhenti di tengah jalan karena rate limit, lalu dijalankan ulang).
+    # Lewati chunk yang sudah ter-index agar bisa dilanjutkan setelah terhenti.
     sudah_ada = set(vectorstore._collection.get(include=[])["ids"])
     sisa = [(cid, c) for cid, c in zip(ids, chunks) if cid not in sudah_ada]
     if len(sisa) < len(chunks):

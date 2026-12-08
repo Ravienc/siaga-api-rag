@@ -41,10 +41,16 @@ class PerJenisRetriever(BaseRetriever):
 
     def cari(self, pertanyaan, filter_cari):
         hasil = []
+        # pertanyaan cukup di-embed sekali, lalu vektornya dipakai untuk tiap jenis (hemat kuota)
+        vektor = self._vectorstore.embeddings.embed_query(pertanyaan)
+        ubah_skor = self._vectorstore._select_relevance_score_fn()
         for jenis in filter_cari.jenis:
-            pasangan = self._vectorstore.similarity_search_with_relevance_scores(
-                pertanyaan, k=filter_cari.k, filter=filter_cari.untuk_chroma(jenis))
-            hasil.extend(self._ubah(pasangan))
+            pasangan = self._vectorstore.similarity_search_by_vector_with_relevance_scores(
+                vektor, k=filter_cari.k, filter=filter_cari.untuk_chroma(jenis))
+            dengan_skor = []
+            for doc, jarak in pasangan:
+                dengan_skor.append((doc, ubah_skor(jarak)))
+            hasil.extend(self._ubah(dengan_skor))
         hasil.sort(key=ambil_skor, reverse=True)
         return hasil
 

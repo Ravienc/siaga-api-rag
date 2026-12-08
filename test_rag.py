@@ -28,6 +28,22 @@ class VectorstorePalsu:
                      (DocPalsu("x1", "prediksi_xgboost"), 0.9), (DocPalsu("x2", "prediksi_xgboost"), 0.8)]
         self.filter_dipakai = []
 
+        self.embeddings = self
+        self.jumlah_embed = 0
+
+    def embed_query(self, teks):
+        self.jumlah_embed += 1
+        return [0.0]
+
+    def _select_relevance_score_fn(self):
+        return lambda jarak: 1 - jarak
+
+    def similarity_search_by_vector_with_relevance_scores(self, vektor, k, filter=None):
+        hasil = []
+        for doc, skor in self.similarity_search_with_relevance_scores("", k, filter):
+            hasil.append((doc, 1 - skor))  # Chroma memberi jarak, bukan skor
+        return hasil
+
     def similarity_search_with_relevance_scores(self, pertanyaan, k, filter=None):
         self.filter_dipakai.append(filter)
         hasil = []
@@ -78,6 +94,7 @@ class TesRetriever(unittest.TestCase):
         hasil = PerJenisRetriever(store).cari("tanya", FilterCari(["pasal", "prediksi_xgboost"], k=1))
         self.assertEqual([h.chunk_id for h in hasil], ["x1", "p1"])
         self.assertEqual(len(store.filter_dipakai), 2)
+        self.assertEqual(store.jumlah_embed, 1)
 
     def test_global_menyaring_jenis(self):
         hasil = GlobalRetriever(VectorstorePalsu()).cari("tanya", FilterCari(["pasal"], k=2))
@@ -105,6 +122,17 @@ class TesAsisten(unittest.TestCase):
         hasil = asisten.cari("apa itu karhutla", FilterCari(["pasal"]), "Per jenis sumber")
         self.assertIn("isi p1", asisten.susun_prompt("apa itu karhutla", hasil))
         self.assertEqual("".join(asisten.jawab("apa itu karhutla", hasil)), "Halo dunia")
+
+    def test_kuota_habis_jadi_pesan_jelas(self):
+        store = VectorstorePalsu()
+
+        def habis(teks):
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
+        store.embed_query = habis
+        asisten = AsistenRag(store, GeminiLLM(ChatPalsu()))
+        with self.assertRaises(RagError) as konteks:
+            asisten.cari("tanya", FilterCari(["pasal"]), "Per jenis sumber")
+        self.assertIn("Kuota", str(konteks.exception))
 
     def test_pertanyaan_kosong(self):
         asisten = AsistenRag(VectorstorePalsu(), GeminiLLM(ChatPalsu()))

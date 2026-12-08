@@ -57,8 +57,16 @@ class AsistenRag:
         filter_cari.validasi()
         if not pertanyaan.strip():
             raise RagError("Pertanyaan masih kosong.")
-        # polymorphism: cari() dipanggil sama, caranya tergantung strategi
-        return self._strategi[nama_strategi].cari(pertanyaan, filter_cari)
+        try:
+            # polymorphism: cari() dipanggil sama, caranya tergantung strategi
+            return self._strategi[nama_strategi].cari(pertanyaan, filter_cari)
+        except RagError:
+            raise
+        except Exception as error:
+            if "RESOURCE_EXHAUSTED" in str(error) or "429" in str(error):
+                raise RagError("Kuota embedding Gemini habis. Tunggu sampai kuota pulih "
+                               "atau ganti API key lewat Pengaturan.")
+            raise RagError(f"Gagal mencari chunk: {error}")
 
     def susun_prompt(self, pertanyaan, hasil):
         konteks = []
