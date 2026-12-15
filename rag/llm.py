@@ -21,12 +21,12 @@ def teks_dari(content):
 class GeminiLLM:
     """Mengirim prompt dan menerima jawaban bertahap, dengan coba ulang saat server sibuk."""
 
-    def __init__(self, chat_model, max_coba=4, jeda=5):
+    def __init__(self, chat_model, max_coba, jeda):
         self._chat_model = chat_model
         self._max_coba = max_coba
         self._jeda = jeda
 
-    def stream(self, prompt, saat_coba_ulang=None):
+    def stream(self, prompt, saat_coba_ulang):
         """Hasilkan potongan teks satu per satu."""
         for percobaan in range(1, self._max_coba + 1):
             sudah_mulai = False

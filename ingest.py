@@ -7,7 +7,7 @@ from pathlib import Path
 
 from langchain_core.documents import Document
 
-from rag.config import Pengaturan
+from rag.config import FILE_ENV, Pengaturan
 from rag.koneksi import buat_vectorstore
 
 # File yang belum ada dilewati.
@@ -94,7 +94,7 @@ def main():
 
     ids = [c.get("chunk_id") or f"chunk-{i}" for i, c in enumerate(chunks)]
 
-    vectorstore = buat_vectorstore(Pengaturan().api_key)
+    vectorstore = buat_vectorstore(Pengaturan(FILE_ENV).api_key)
 
     # Lewati chunk yang sudah ter-index agar bisa dilanjutkan setelah terhenti.
     sudah_ada = set(vectorstore._collection.get(include=[])["ids"])

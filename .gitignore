@@ -3,3 +3,5 @@ venv/
 __pycache__/
 chroma_db/
 hasil_evaluasi/
+.venv/
+riwayat.json*

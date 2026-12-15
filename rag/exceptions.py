@@ -26,3 +26,11 @@ class FilterError(RagError):
 
 class LLMError(RagError):
     """Gagal memanggil model bahasa."""
+
+
+class RiwayatError(RagError):
+    """Riwayat chat gagal dibaca atau disimpan."""
+
+
+class DataPetaError(RagError):
+    """File data peta tidak terbaca atau rusak."""

@@ -23,4 +23,4 @@ def buat_asisten(api_key):
     if not os.path.isdir(CHROMA_DIR) or vectorstore._collection.count() == 0:
         raise VectorStoreKosongError(CHROMA_DIR)
     chat_model = ChatGoogleGenerativeAI(model=CHAT_MODEL, temperature=0.2, google_api_key=api_key)
-    return AsistenRag(vectorstore, GeminiLLM(chat_model))
+    return AsistenRag(vectorstore, GeminiLLM(chat_model, 4, 5))

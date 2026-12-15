@@ -63,7 +63,7 @@ class GlobalRetriever(BaseRetriever):
     def cari(self, pertanyaan, filter_cari):
         # ambil lebih banyak supaya masih cukup setelah disaring
         pasangan = self._vectorstore.similarity_search_with_relevance_scores(
-            pertanyaan, k=filter_cari.k * 3)
+            pertanyaan, k=filter_cari.k * 3, filter=None)
         hasil = []
         for item in self._ubah(pasangan):
             if item.jenis in filter_cari.jenis:

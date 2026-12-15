@@ -1,5 +1,5 @@
 """Data yang dipertukarkan antar-class."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from .exceptions import FilterError
 
@@ -9,10 +9,10 @@ TIPE_BERTAHUN = ["prediksi_xgboost", "cluster_hdbscan"]
 @dataclass
 class FilterCari:
     """Pilihan pengguna di sidebar."""
-    jenis: list = field(default_factory=list)
-    tahun_awal: int = 2000
-    tahun_akhir: int = 2100
-    k: int = 4
+    jenis: list
+    tahun_awal: int
+    tahun_akhir: int
+    k: int
 
     def validasi(self):
         if not self.jenis:

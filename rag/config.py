@@ -6,12 +6,13 @@ CHROMA_DIR = os.path.join(FOLDER_PROJEK, "chroma_db")
 COLLECTION_NAME = "rag_dalkarhutla"
 EMBEDDING_MODEL = "models/gemini-embedding-001"
 CHAT_MODEL = "gemini-3.5-flash-lite"
+FILE_ENV = os.path.join(FOLDER_PROJEK, ".env")
 
 
 class Pengaturan:
     """Membaca dan menulis pasangan KUNCI=nilai di file .env."""
 
-    def __init__(self, path=os.path.join(FOLDER_PROJEK, ".env")):
+    def __init__(self, path):
         self._path = path
         self._data = {}
         self.muat()

@@ -1,6 +1,6 @@
 # RAG Dalkarhutla
 
-Aplikasi desktop (tkinter) untuk tanya jawab seputar pengendalian kebakaran hutan dan lahan. Jawaban disusun dari tiga sumber:
+Aplikasi desktop (tkinter dengan CustomTkinter) untuk tanya jawab seputar pengendalian kebakaran hutan dan lahan. Jawaban disusun dari tiga sumber:
 
 1. Pasal-pasal Permen LHK No. P.32/2016 tentang Pengendalian Kebakaran Hutan dan Lahan
 2. Hasil prediksi tingkat keparahan karhutla per provinsi (model XGBoost)
@@ -20,6 +20,8 @@ Pengguna: petugas BPBD/Manggala Agni, perencana pemerintah daerah, dan mahasiswa
 - Filter jenis sumber dan rentang tahun prediksi, diambil dari isi database
 - Dua strategi pencarian yang bisa dipilih: **Per jenis sumber** (tiap jenis mendapat jatah sendiri) dan **Global** (top-k dari semua data)
 - Panel Sumber berisi potongan yang dipakai beserta skor relevansinya
+- Peta risiko: peta interaktif (OpenStreetMap, bisa digeser dan di-zoom) menampilkan prediksi XGBoost per provinsi dan klaster HDBSCAN. Slider memilih bulan dari November 2026 sampai Oktober 2036. Klik sebuah titik untuk melihat detail, lalu tekan "Tanya asisten" untuk bertanya soal mitigasinya
+- Riwayat chat: beberapa sesi tersimpan di `riwayat.json`, bisa dibuka dan dihapus, dan pertanyaan lanjutan tetap nyambung dalam satu sesi
 - Pengaturan API key langsung dari aplikasi, tersimpan di `.env`
 - Coba ulang otomatis saat server Gemini sibuk (503/429)
 - Pesan yang jelas untuk input tidak valid: filter kosong, tahun terbalik, top-k di luar 1–20, API key kosong, database kosong
@@ -36,12 +38,15 @@ Pengguna: petugas BPBD/Manggala Agni, perencana pemerintah daerah, dan mahasiswa
 │   ├── retriever.py          # BaseRetriever (abstrak), PerJenisRetriever, GlobalRetriever
 │   ├── llm.py                # GeminiLLM (stream + coba ulang)
 │   ├── asisten.py            # AsistenRag: menggabungkan retriever dan LLM
+│   ├── peta.py               # DataPeta: membaca JSON prediksi dan klaster untuk peta
+│   ├── riwayat.py            # Pesan, Sesi, PenyimpanRiwayat (riwayat chat)
 │   ├── koneksi.py            # membuat objek Chroma dan Gemini
 │   └── exceptions.py         # RagError dan turunannya
 ├── ingest.py                 # memasukkan chunk JSON ke Chroma (sekali di awal)
 ├── evaluate_retrieval.py     # evaluasi retrieval terhadap ground truth
 ├── test_rag.py               # unittest tanpa internet
-├── app.py                    # versi lama berbasis Streamlit (tidak dipakai GUI)
+├── assets/                   # gambar header dan ikon GUI
+├── .env.example              # contoh isi .env
 ├── rag_chunks*.json          # data chunk pasal, XGBoost, HDBSCAN
 ├── ground_truth_karhutla.json
 └── docs/uml.md               # UML class diagram
@@ -82,13 +87,13 @@ Contoh pertanyaan:
 |---|---|
 | Encapsulation | Atribut `_vectorstore`, `_llm`, `_data` hanya diakses lewat method; `Pengaturan.api_key` memakai `@property` dan setter yang sekaligus menyimpan ke file |
 | Abstraction | `BaseRetriever` (ABC) mewajibkan method `cari()` |
-| Inheritance | `PerJenisRetriever` dan `GlobalRetriever` mewarisi `BaseRetriever`; empat exception mewarisi `RagError` |
+| Inheritance | `PerJenisRetriever` dan `GlobalRetriever` mewarisi `BaseRetriever`; lima exception mewarisi `RagError` |
 | Polymorphism | `AsistenRag.cari()` memanggil `cari()` yang sama; hasilnya tergantung strategi yang dipilih di GUI |
-| Composition | `AsistenRag` memiliki retriever dan `GeminiLLM`; `RagApp` memiliki `Pengaturan` dan `AsistenRag` |
-| Data class | `FilterCari`, `HasilCari` |
-| Exception | `ApiKeyError`, `VectorStoreKosongError`, `FilterError`, `LLMError` |
+| Composition | `AsistenRag` memiliki retriever dan `GeminiLLM`; `RagApp` memiliki `Pengaturan`, `AsistenRag`, `Sesi`, dan `PenyimpanRiwayat` |
+| Data class | `FilterCari`, `HasilCari`, `Pesan`, `Sesi` |
+| Exception | `ApiKeyError`, `VectorStoreKosongError`, `FilterError`, `LLMError`, `RiwayatError` |
 | Module/package | folder `rag/` |
-| File handling | `Pengaturan` membaca dan menulis `.env`; `ingest.py` membaca JSON; evaluasi menulis CSV/JSON |
+| File handling | `Pengaturan` membaca dan menulis `.env`; `ingest.py` membaca JSON; `PenyimpanRiwayat` menyimpan `riwayat.json`; evaluasi menulis CSV/JSON |
 
 ## Hasil evaluasi retrieval
 

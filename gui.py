@@ -1,107 +1,459 @@
 """
-GUI tkinter RAG Dalkarhutla.
+GUI RAG Dalkarhutla: tkinter + CustomTkinter (kartu membulat, tema terang).
 
 Jalankan (setelah `python ingest.py` minimal sekali):
     python gui.py
 """
+import math
 import queue
 import threading
 import tkinter as tk
-from tkinter import messagebox, scrolledtext, simpledialog, ttk
+from pathlib import Path
+from tkinter import messagebox, simpledialog, ttk
 
-from rag.config import CHAT_MODEL, Pengaturan
+import customtkinter as ctk
+import tkintermapview
+from PIL import Image
+
+from rag.config import CHAT_MODEL, FILE_ENV, FOLDER_PROJEK, Pengaturan
 from rag.exceptions import RagError
 from rag.koneksi import buat_asisten
 from rag.models import FilterCari
+from rag.peta import DataPeta
+from rag.riwayat import FILE_RIWAYAT, PenyimpanRiwayat, Sesi
+
+ASET = Path(__file__).parent / "assets"
+FONT = "Segoe UI"
+LATAR, KARTU, SUB, GARIS = "#e9eef7", "#fafbfe", "#f0f4fb", "#dde4f0"
+BIRU, BIRU_GELAP, NAVY, TEKS, REDUP = "#2f6fe4", "#2459c2", "#34528a", "#1f2a44", "#6b7a99"
+HIJAU, KUNING, MERAH = "#22b455", "#f5a524", "#d93025"
+CONTOH = [
+    "Siapa yang bertanggung jawab atas karhutla di tingkat kabupaten/kota?",
+    "Provinsi mana yang diprediksi paling berisiko karhutla pada 2028?",
+    "Mitigasi untuk provinsi berisiko tertinggi 2027, beserta dasar hukumnya?",
+]
+NAMA_TAMPIL = {"prediksi_xgboost": "Prediksi XGBoost", "cluster_hdbscan": "Cluster HDBSCAN"}
+IKON_JENIS = {"lampiran": "folder", "pasal": "doc", "pembukaan": "book", "penutup": "flag",
+              "prediksi_xgboost": "chart", "cluster_hdbscan": "layers"}
+
+WARNA_RISIKO = {"Rendah": "#22b455", "Sedang": "#f2d024", "Tinggi": "#ef6c00", "Sangat Tinggi": "#d93025"}
+RADIUS_RISIKO = {"Rendah": 0.5, "Sedang": 0.8, "Tinggi": 1.1, "Sangat Tinggi": 1.4}  # derajat
+NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September",
+              "Oktober", "November", "Desember"]
+BULAN_PERTAMA = 10  # data prediksi dimulai November 2026 (indeks bulan 10, tahun 2026)
+JUMLAH_BULAN = 120
+
+BATAS_HIASAN = 690  # tinggi sidebar minimal agar hiasan muat
+
+ctk.set_appearance_mode("light")
 
 
-class RagApp:
+def ikon(nama, warna, ukuran):
+    return ctk.CTkImage(Image.open(ASET / "ikon" / f"{nama}_{warna}.png"), size=(ukuran, ukuran))
+
+
+class RagApp(ctk.CTk):
     """Jendela utama. Pekerjaan lambat dijalankan di thread agar jendela tidak macet."""
 
-    def __init__(self, root):
-        self.root = root
-        self.pengaturan = Pengaturan()
+    def __init__(self):
+        super().__init__(fg_color=LATAR)
+        self.pengaturan = Pengaturan(FILE_ENV)
         self.asisten = None
         self.antrean = queue.Queue()  # pesan dari thread kerja ke jendela
         self.sibuk = False
         self.var_jenis = {}
+        self.jawaban = None  # CTkTextbox jawaban yang sedang diisi
+        self.jawaban_kosong = False
+        self.welcome = None
+        self.sumber_terbuka = True
+        self.teks_jawaban = []  # potongan jawaban giliran ini, disimpan ke riwayat saat selesai
+        self.sumber_jawaban = ""
+        try:
+            self.penyimpan = PenyimpanRiwayat(FILE_RIWAYAT)
+        except RagError as error:
+            messagebox.showwarning("Riwayat", f"{error}\nRiwayat tidak akan disimpan.")
+            self.penyimpan = PenyimpanRiwayat(None)
+        self.sesi = Sesi.baru()
+        try:
+            self.data_peta = DataPeta(FOLDER_PROJEK)
+        except RagError as error:
+            messagebox.showwarning("Peta", str(error))
+            self.data_peta = None
+        self.titik_terpilih = None
+        self.waktu_peta = (2026, 11)
+        self.font_isi = ctk.CTkFont(FONT, 14)
+        self.tinggi_baris = self.font_isi.metrics("linespace")
 
-        root.title("RAG Dalkarhutla")
-        root.geometry("1000x680")
-        self.buat_sidebar()
-        self.buat_chat()
+        self.title("RAG Dalkarhutla")
+        tinggi = min(820, self.winfo_screenheight() - 80)
+        lebar = min(1440, self.winfo_screenwidth() - 40)
+        self.geometry(f"{lebar}x{tinggi}")
+        self.minsize(1280, min(740, tinggi))
+        self.siapkan_gaya_ttk()
+        self.buat_header()
+        isi = ctk.CTkFrame(self, fg_color="transparent")
+        isi.pack(fill="both", expand=True, padx=16, pady=(0, 16))
+        self.buat_sidebar(isi)
+        self.buat_utama(isi)
+        self.buat_peta(isi)
+        self.tampilkan_selamat_datang()
+        self.ganti_bulan(0)
+        self.muat_daftar()
         self.hubungkan()
-        root.after(50, self.baca_antrean)
+        self.after(50, self.baca_antrean)
+        self.after(300, self.pasang_ikon_jendela)  # CTk memasang ikon bawaannya di 200 ms pertama
 
-    def buat_sidebar(self):
-        samping = ttk.Frame(self.root, padding=10)
-        samping.pack(side="left", fill="y")
-        ttk.Label(samping, text="Filter sumber data", font=("Segoe UI", 11, "bold")).pack(anchor="w")
-        self.frame_jenis = ttk.Frame(samping)
-        self.frame_jenis.pack(anchor="w", pady=(6, 10))
+    # ---------- susunan jendela ----------
 
-        ttk.Label(samping, text="Rentang tahun (XGBoost/HDBSCAN)").pack(anchor="w")
-        baris = ttk.Frame(samping)
-        baris.pack(anchor="w", pady=(2, 10))
+    def siapkan_gaya_ttk(self):
+        """Spinbox dan Combobox memakai ttk yang dikustomisasi agar senada dengan kartu."""
+        gaya = ttk.Style(self)
+        gaya.theme_use("clam")
+        umum = dict(fieldbackground="white", background="white", bordercolor="#d3dbea", lightcolor="white",
+                    darkcolor="white", arrowcolor="#3b5b92", foreground=TEKS, padding=5)
+        gaya.configure("Modern.TSpinbox", arrowsize=14, **umum)
+        gaya.configure("Modern.TCombobox", arrowsize=16, selectbackground="white", selectforeground=TEKS, **umum)
+        gaya.map("Modern.TCombobox", fieldbackground=[("readonly", "white")], bordercolor=[("focus", "#3b82f6")])
+        gaya.map("Modern.TSpinbox", bordercolor=[("focus", "#3b82f6")])
+        self.option_add("*TCombobox*Listbox.font", (FONT, 11))
+
+    def pasang_ikon_jendela(self):
+        self.ikon_jendela = tk.PhotoImage(file=str(ASET / "ikon" / "api.png"))
+        self.iconphoto(False, self.ikon_jendela)
+
+    def buat_header(self):
+        header = ctk.CTkFrame(self, fg_color=LATAR, corner_radius=0, height=104)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        seni = ctk.CTkImage(Image.open(ASET / "header.png"), size=(1100, 104))
+        ctk.CTkLabel(header, image=seni, text="", fg_color=LATAR).place(relx=1.0, rely=0, anchor="ne")
+        ctk.CTkLabel(header, text="Sistem RAG untuk Mitigasi Karhutla di Indonesia", text_color=NAVY,
+                     font=ctk.CTkFont(FONT, 19, "bold", slant="italic")).place(x=30, y=24)
+        ctk.CTkLabel(header, text="Peta prediksi risiko karhutla dan tanya jawab dengan bantuan AI.", text_color=REDUP,
+                     font=ctk.CTkFont(FONT, 13, slant="italic")).place(x=30, y=58)
+
+    def kartu_kecil(self, induk, judul, nama_ikon):
+        kartu = ctk.CTkFrame(induk, corner_radius=14, fg_color=SUB)
+        kartu.pack(fill="x", padx=4, pady=3)
+        baris = ctk.CTkFrame(kartu, fg_color="transparent")
+        baris.pack(fill="x", padx=12, pady=(6, 0))
+        ctk.CTkLabel(baris, text="", image=ikon(nama_ikon, "gelap", 20), width=22).pack(side="left")
+        ctk.CTkLabel(baris, text=judul, text_color=TEKS, font=ctk.CTkFont(FONT, 13, "bold")).pack(side="left", padx=6)
+        return kartu
+
+    def baris_info(self, kartu, judul, nama_ikon, isi, warna_pil, warna_teks):
+        baris = ctk.CTkFrame(kartu, fg_color="transparent")
+        baris.pack(fill="x", padx=12, pady=2)
+        ctk.CTkLabel(baris, text="", image=ikon(nama_ikon, "gelap", 20), width=22).pack(side="left")
+        ctk.CTkLabel(baris, text=judul, text_color=TEKS, font=ctk.CTkFont(FONT, 13)).pack(side="left", padx=6)
+        pil = ctk.CTkLabel(baris, text=isi, corner_radius=10, height=24, fg_color=warna_pil, text_color=warna_teks,
+                           font=ctk.CTkFont(FONT, 12, "bold"))
+        pil.pack(side="right")
+        return pil
+
+    def buat_sidebar(self, induk):
+        samping = ctk.CTkFrame(induk, width=340, corner_radius=22, fg_color=KARTU, border_width=1, border_color=GARIS)
+        samping.pack(side="left", fill="y", padx=(0, 14))
+        samping.pack_propagate(False)
+
+        # dipasang dari bawah: hiasan paling bawah, lalu tombol API key
+        hiasan = ctk.CTkImage(Image.open(ASET / "hiasan.png"), size=(290, 56))
+        self.hiasan = ctk.CTkLabel(samping, image=hiasan, text="")
+        self.hiasan.pack(side="bottom", pady=(0, 6))
+        self.hiasan_tampil = True
+        self.tombol_key = ctk.CTkButton(samping, text="Pengaturan API Key", image=ikon("kunci", "putih", 20),
+                                        compound="left", height=40, corner_radius=14, fg_color=BIRU,
+                                        hover_color=BIRU_GELAP, font=ctk.CTkFont(FONT, 13, "bold"),
+                                        command=self.ubah_key)
+        self.tombol_key.pack(side="bottom", fill="x", padx=16, pady=(4, 6))
+
+        samping.bind("<Configure>", self.atur_hiasan)
+        tab = self.tabview = ctk.CTkTabview(samping, corner_radius=16, fg_color=KARTU, border_width=0, height=100,
+                             segmented_button_fg_color=SUB, segmented_button_selected_color="#cfdcf3",
+                             segmented_button_selected_hover_color="#c2d2ee", segmented_button_unselected_color=SUB,
+                             segmented_button_unselected_hover_color="#e3ebf8", text_color=TEKS)
+        tab.pack(fill="both", expand=True, padx=6, pady=(8, 0))
+        self.buat_tab_filter(tab.add("Filter"))
+        self.buat_tab_riwayat(tab.add("Riwayat"))
+
+    def buat_tab_filter(self, tab):
+        self.frame_jenis = ctk.CTkFrame(tab, fg_color="transparent")
+        self.frame_jenis.pack(fill="x", padx=8, pady=(4, 4))
+
         self.tahun_awal = tk.IntVar(value=2000)
         self.tahun_akhir = tk.IntVar(value=2100)
-        ttk.Spinbox(baris, from_=1900, to=2200, width=6, textvariable=self.tahun_awal).pack(side="left")
-        ttk.Label(baris, text=" s/d ").pack(side="left")
-        ttk.Spinbox(baris, from_=1900, to=2200, width=6, textvariable=self.tahun_akhir).pack(side="left")
+        kartu = self.kartu_kecil(tab, "Rentang Tahun (data prediksi)", "calendar")
+        baris = ctk.CTkFrame(kartu, fg_color="transparent")
+        baris.pack(anchor="w", padx=12, pady=(0, 8))
+        ttk.Spinbox(baris, from_=1900, to=2200, width=7, textvariable=self.tahun_awal,
+                    style="Modern.TSpinbox").pack(side="left")
+        ctk.CTkLabel(baris, text="  s/d  ", text_color=REDUP).pack(side="left")
+        ttk.Spinbox(baris, from_=1900, to=2200, width=7, textvariable=self.tahun_akhir,
+                    style="Modern.TSpinbox").pack(side="left")
 
-        ttk.Label(samping, text="Chunk per pencarian (top-k)").pack(anchor="w")
         self.k = tk.IntVar(value=4)
-        ttk.Spinbox(samping, from_=1, to=20, width=6, textvariable=self.k).pack(anchor="w", pady=(2, 10))
+        kartu = self.kartu_kecil(tab, "Chunk per Pencarian (Top-K)", "layers")
+        ttk.Spinbox(kartu, from_=1, to=20, width=7, textvariable=self.k,
+                    style="Modern.TSpinbox").pack(anchor="w", padx=12, pady=(0, 8))
 
-        ttk.Label(samping, text="Strategi pencarian").pack(anchor="w")
         self.strategi = tk.StringVar()
-        self.combo_strategi = ttk.Combobox(samping, textvariable=self.strategi, state="readonly", width=18)
-        self.combo_strategi.pack(anchor="w", pady=(2, 10))
+        kartu = self.kartu_kecil(tab, "Strategi Pencarian", "target")
+        self.combo_strategi = ttk.Combobox(kartu, textvariable=self.strategi, state="readonly",
+                                           style="Modern.TCombobox")
+        self.combo_strategi.pack(fill="x", padx=12, pady=(0, 8))
 
-        self.label_total = ttk.Label(samping, text="")
-        self.label_total.pack(anchor="w")
-        ttk.Label(samping, text=f"Model: {CHAT_MODEL}").pack(anchor="w")
-        ttk.Button(samping, text="Reset riwayat chat", command=self.reset_chat).pack(anchor="w", pady=(10, 4))
-        ttk.Button(samping, text="Pengaturan API key", command=self.ubah_key).pack(anchor="w")
+        info = ctk.CTkFrame(tab, corner_radius=14, fg_color=SUB)
+        info.pack(fill="x", padx=4, pady=3)
+        self.label_total = self.baris_info(info, "Total Chunk", "chart", "-", "#d4e4fd", "#2457a6")
+        self.baris_info(info, "Model", "layers", CHAT_MODEL, "#e6dcfb", "#5b3ea8")
+        ctk.CTkFrame(info, fg_color="transparent", height=2).pack()
 
-    def buat_chat(self):
-        kanan = ttk.Frame(self.root, padding=10)
-        kanan.pack(side="left", fill="both", expand=True)
+    def buat_tab_riwayat(self, tab):
+        ctk.CTkButton(tab, text="+  Chat Baru", height=40, corner_radius=14, fg_color=BIRU, hover_color=BIRU_GELAP,
+                      font=ctk.CTkFont(FONT, 13, "bold"), command=self.chat_baru).pack(fill="x", padx=4, pady=(4, 8))
+        self.daftar_sesi = ctk.CTkScrollableFrame(tab, fg_color="transparent", corner_radius=0)
+        self.daftar_sesi.pack(fill="both", expand=True)
 
-        self.chat = scrolledtext.ScrolledText(kanan, wrap="word", state="disabled", height=20)
-        self.chat.pack(fill="both", expand=True)
-        self.chat.tag_config("user", foreground="#0b5394", font=("Segoe UI", 10, "bold"))
-        self.chat.tag_config("error", foreground="#b00020")
+    def atur_hiasan(self, event):
+        """Hiasan pohon hanya tampil jika sidebar cukup tinggi."""
+        tampil = event.height >= BATAS_HIASAN
+        if tampil and not self.hiasan_tampil:
+            self.hiasan.pack(side="bottom", before=self.tombol_key, pady=(0, 6))
+        elif not tampil and self.hiasan_tampil:
+            self.hiasan.pack_forget()
+        self.hiasan_tampil = tampil
 
-        ttk.Label(kanan, text="Sumber").pack(anchor="w", pady=(8, 0))
-        self.sumber = scrolledtext.ScrolledText(kanan, wrap="word", state="disabled", height=7)
-        self.sumber.pack(fill="x")
+    def buat_utama(self, induk):
+        utama = ctk.CTkFrame(induk, width=380, corner_radius=22, fg_color="#f7f9fd", border_width=1,
+                             border_color=GARIS)
+        utama.pack(side="right", fill="y")
+        utama.pack_propagate(False)
 
-        bawah = ttk.Frame(kanan)
-        bawah.pack(fill="x", pady=(8, 0))
-        self.entry = ttk.Entry(bawah)
-        self.entry.pack(side="left", fill="x", expand=True)
-        self.entry.bind("<Return>", self.kirim)
-        self.kirim_btn = ttk.Button(bawah, text="Kirim", command=self.kirim)
-        self.kirim_btn.pack(side="left", padx=(6, 0))
+        # bagian bawah dipasang dulu (dari paling bawah): status, input, panel sumber
+        status = ctk.CTkFrame(utama, fg_color="transparent")
+        status.pack(side="bottom", fill="x", padx=24, pady=(0, 12))
+        self.titik = ctk.CTkLabel(status, text="●", text_color=KUNING, font=ctk.CTkFont(FONT, 14), width=18)
+        self.titik.pack(side="left")
+        self.status = ctk.CTkLabel(status, text="", text_color=REDUP, font=ctk.CTkFont(FONT, 13))
+        self.status.pack(side="left", padx=4)
 
-        self.status = ttk.Label(kanan, text="")
-        self.status.pack(anchor="w", pady=(4, 0))
+        baris_input = ctk.CTkFrame(utama, fg_color="transparent")
+        baris_input.pack(side="bottom", fill="x", padx=20, pady=(10, 6))
+        kotak = ctk.CTkFrame(baris_input, corner_radius=26, fg_color="white", border_width=1,
+                             border_color="#d3dbea", height=52)
+        kotak.pack(side="left", fill="x", expand=True)
+        kotak.pack_propagate(False)
+        ctk.CTkLabel(kotak, text="", image=ikon("chat", "gelap", 22)).pack(side="left", padx=(16, 4))
+        self.entry = ctk.CTkEntry(kotak, placeholder_text="Tulis pertanyaan Anda di sini...", border_width=0,
+                                  fg_color="white", height=40, font=ctk.CTkFont(FONT, 14))
+        self.entry.pack(side="left", fill="x", expand=True, padx=(0, 14))
+        self.entry.bind("<Return>", lambda event: self.kirim())
+        self.kirim_btn = ctk.CTkButton(baris_input, text="", image=ikon("send", "putih", 20), width=52, height=52, corner_radius=26,
+                                       fg_color=BIRU, hover_color=BIRU_GELAP, command=self.kirim)
+        self.kirim_btn.pack(side="left", padx=(10, 0))
 
-    def tulis(self, widget, teks, tag=None):
-        widget.config(state="normal")
-        widget.insert("end", teks, tag)
-        widget.see("end")
-        widget.config(state="disabled")
+        self.panel_sumber = ctk.CTkFrame(utama, corner_radius=16, fg_color="white", border_width=1, border_color=GARIS)
+        self.panel_sumber.pack(side="bottom", fill="x", padx=20, pady=(10, 0))
+        kepala = ctk.CTkFrame(self.panel_sumber, corner_radius=12, fg_color="#e6edf9", height=38)
+        kepala.pack(fill="x", padx=6, pady=6)
+        kepala.pack_propagate(False)
+        judul = ctk.CTkLabel(kepala, text="  Sumber", image=ikon("doc", "gelap", 20), compound="left", text_color=TEKS,
+                             font=ctk.CTkFont(FONT, 14, "bold"))
+        judul.pack(side="left", padx=12)
+        self.panah = ctk.CTkLabel(kepala, text="", image=ikon("bawah", "gelap", 20))
+        self.panah.pack(side="right", padx=12)
+        for widget in (kepala, judul, self.panah):
+            widget.bind("<Button-1>", lambda e: self.ganti_sumber())
+        self.kotak_sumber = ctk.CTkTextbox(self.panel_sumber, height=88, corner_radius=10, fg_color="#f6f8fc",
+                                           text_color="#44506b", font=ctk.CTkFont(FONT, 13), wrap="word")
+        self.kotak_sumber.pack(fill="x", padx=10, pady=(0, 10))
+        self.kotak_sumber.configure(state="disabled")
 
-    def kosongkan(self, widget):
-        widget.config(state="normal")
-        widget.delete("1.0", "end")
-        widget.config(state="disabled")
+        self.riwayat = ctk.CTkScrollableFrame(utama, fg_color="white", corner_radius=18, border_width=1,
+                                              border_color=GARIS, scrollbar_button_color="#cfd8ea",
+                                              scrollbar_button_hover_color="#b9c6e2")
+        self.riwayat.pack(fill="both", expand=True, padx=20, pady=(20, 0))
+
+    def buat_peta(self, induk):
+        kartu = ctk.CTkFrame(induk, corner_radius=22, fg_color=KARTU, border_width=1, border_color=GARIS)
+        kartu.pack(side="left", fill="both", expand=True, padx=(0, 14))
+
+        bawah = ctk.CTkFrame(kartu, fg_color="transparent")
+        bawah.pack(side="bottom", fill="x", padx=16, pady=(0, 12))
+        baris_detail = ctk.CTkFrame(bawah, fg_color="transparent")
+        baris_detail.pack(side="bottom", fill="x", pady=(8, 0))
+        self.label_detail = ctk.CTkLabel(baris_detail, text="Klik lingkaran provinsi atau titik klaster di peta.",
+                                         text_color=TEKS, font=ctk.CTkFont(FONT, 13), anchor="w",
+                                         justify="left", wraplength=420)
+        self.label_detail.pack(side="left", fill="x", expand=True)
+        self.tombol_tanya = ctk.CTkButton(baris_detail, text="Tanya asisten", width=130, height=36,
+                                          corner_radius=18, fg_color=BIRU, hover_color=BIRU_GELAP,
+                                          font=ctk.CTkFont(FONT, 13, "bold"), command=self.tanya_titik)
+        self.tombol_tanya.pack(side="right")
+        baris_slider = ctk.CTkFrame(bawah, fg_color="transparent")
+        baris_slider.pack(side="bottom", fill="x")
+        self.label_bulan = ctk.CTkLabel(baris_slider, text="", width=140, anchor="w", text_color=NAVY,
+                                        font=ctk.CTkFont(FONT, 14, "bold"))
+        self.label_bulan.pack(side="left")
+        slider = ctk.CTkSlider(baris_slider, from_=0, to=JUMLAH_BULAN - 1, number_of_steps=JUMLAH_BULAN - 1,
+                               command=self.ganti_bulan)
+        slider.pack(side="left", fill="x", expand=True)
+
+        atas = ctk.CTkFrame(kartu, fg_color="transparent")
+        atas.pack(side="top", fill="x", padx=16, pady=(12, 0))
+        ctk.CTkLabel(atas, text="Peta Risiko Karhutla", text_color=NAVY,
+                     font=ctk.CTkFont(FONT, 16, "bold")).pack(side="left")
+        for tingkat in reversed(list(WARNA_RISIKO)):
+            ctk.CTkLabel(atas, text=tingkat, text_color=REDUP, font=ctk.CTkFont(FONT, 12)).pack(side="right",
+                                                                                              padx=(0, 8))
+            ctk.CTkLabel(atas, text="\u25cf", text_color=WARNA_RISIKO[tingkat],
+                         font=ctk.CTkFont(FONT, 14)).pack(side="right")
+
+        self.peta = tkintermapview.TkinterMapView(kartu, corner_radius=16)
+        self.peta.pack(fill="both", expand=True, padx=10, pady=10)
+        self.peta.set_position(0.0, 114.0)  # Kalimantan
+        self.peta.set_zoom(5)
+
+    def ganti_bulan(self, nilai):
+        urutan = int(nilai) + BULAN_PERTAMA
+        tahun = 2026 + urutan // 12
+        bulan = urutan % 12 + 1
+        self.waktu_peta = (tahun, bulan)
+        self.label_bulan.configure(text=f"{NAMA_BULAN[bulan - 1]} {tahun}")
+        self.gambar_peta(tahun, bulan)
+
+    def gambar_peta(self, tahun, bulan):
+        self.peta.delete_all_polygon()
+        self.peta.delete_all_marker()
+        self.titik_terpilih = None
+        self.label_detail.configure(text="Klik lingkaran provinsi atau titik klaster di peta.")
+        if self.data_peta is None:
+            return
+        for titik in self.data_peta.titik(tahun, bulan):
+            warna = WARNA_RISIKO[titik.tingkat]
+            if titik.jenis == "prediksi_xgboost":
+                self.peta.set_polygon(self.lingkaran(titik), fill_color=warna, outline_color=warna, border_width=1,
+                                      command=self.pilih_poligon, data=titik)
+            else:
+                self.peta.set_marker(titik.lat, titik.lon, text=None, marker_color_circle=warna,
+                                     marker_color_outside=NAVY, command=self.pilih_penanda, data=titik)
+
+    def lingkaran(self, titik):
+        radius = RADIUS_RISIKO[titik.tingkat]
+        sudut = [i * math.pi / 8 for i in range(16)]
+        return [(titik.lat + radius * math.sin(a), titik.lon + radius * math.cos(a)) for a in sudut]
+
+    def pilih_poligon(self, poligon):
+        self.pilih_titik(poligon.data)
+
+    def pilih_penanda(self, penanda):
+        self.pilih_titik(penanda.data)
+
+    def pilih_titik(self, titik):
+        self.titik_terpilih = titik
+        self.label_detail.configure(text=f"{titik.nama}: {titik.tingkat}. {titik.keterangan}.")
+
+    def tanya_titik(self):
+        if self.titik_terpilih is None:
+            self.atur_status("Pilih dulu lingkaran atau titik di peta.", KUNING)
+            return
+        tahun, bulan = self.waktu_peta
+        self.kirim_contoh(f"Bagaimana mitigasi karhutla untuk {self.titik_terpilih.nama} pada "
+                          f"{NAMA_BULAN[bulan - 1]} {tahun}, beserta dasar hukumnya?")
+
+    def ganti_sumber(self):
+        self.sumber_terbuka = not self.sumber_terbuka
+        if self.sumber_terbuka:
+            self.kotak_sumber.pack(fill="x", padx=10, pady=(0, 10))
+        else:
+            self.kotak_sumber.pack_forget()
+        self.panah.configure(image=ikon("bawah" if self.sumber_terbuka else "atas", "gelap", 20))
+
+    def tampilkan_selamat_datang(self):
+        self.welcome = ctk.CTkFrame(self.riwayat, fg_color="transparent")
+        self.welcome.pack(fill="x", pady=(20, 0))
+        api = ctk.CTkImage(Image.open(ASET / "ikon" / "api.png"), size=(48, 48))
+        ctk.CTkLabel(self.welcome, text="", image=api).pack()
+        ctk.CTkLabel(self.welcome, text="Halo, mau tanya apa soal karhutla?", text_color=NAVY,
+                     font=ctk.CTkFont(FONT, 18, "bold"), wraplength=320).pack(pady=(6, 2))
+        ctk.CTkLabel(self.welcome, text="Jawaban berasal dari Permen LHK P.32/2016 dan data prediksi XGBoost.",
+                     text_color=REDUP, font=ctk.CTkFont(FONT, 13), wraplength=320).pack(pady=(0, 16))
+        for contoh in CONTOH:
+            tombol = ctk.CTkButton(self.welcome, text=contoh, anchor="w", height=56, corner_radius=14,
+                                   fg_color="#f1f5fb", hover_color="#e3ebf8", text_color=TEKS,
+                                   font=ctk.CTkFont(FONT, 13), command=lambda c=contoh: self.kirim_contoh(c))
+            tombol._text_label.configure(wraplength=270, justify="left")  # CTkButton tidak punya wraplength
+            tombol.pack(fill="x", padx=12, pady=4)
+
+    # ---------- pesan di layar ----------
+
+    def kotak_teks(self, induk, **opsi):
+        """CTkTextbox read-only yang tingginya mengikuti jumlah baris."""
+        kotak = ctk.CTkTextbox(induk, wrap="word", activate_scrollbars=False, font=self.font_isi,
+                               height=self.tinggi_baris + 18, **opsi)
+        kotak.bind("<Configure>", lambda e, k=kotak: self.after_idle(self.sesuaikan, k))
+        return kotak
+
+    def sesuaikan(self, kotak):
+        try:
+            jumlah = kotak._textbox.count("1.0", "end", "displaylines")  # CTkTextbox tidak punya count sendiri
+        except tk.TclError:  # widget sudah dihapus
+            return
+        tinggi = (jumlah[0] if jumlah else 1) * self.tinggi_baris + 18
+        if int(kotak.cget("height")) != tinggi:
+            kotak.configure(height=tinggi)
+
+    def gulir_bawah(self):
+        self.update_idletasks()
+        self.riwayat._parent_canvas.yview_moveto(1.0)
+
+    def tambah_pesan_user(self, teks):
+        gelembung = ctk.CTkLabel(self.riwayat, text=teks, wraplength=270, justify="left", anchor="w",
+                                 fg_color="#e8eefb", text_color=TEKS, corner_radius=16, font=self.font_isi)
+        gelembung.pack(anchor="e", padx=8, pady=(12, 4), ipadx=8, ipady=6)
+
+    def tambah_pesan_asisten(self):
+        baris = ctk.CTkFrame(self.riwayat, fg_color="transparent")
+        baris.pack(fill="x", padx=8, pady=(8, 10))
+        api = ctk.CTkImage(Image.open(ASET / "ikon" / "api.png"), size=(28, 28))
+        ctk.CTkLabel(baris, text="", image=api).pack(side="left", anchor="n", pady=2)
+        self.jawaban = self.kotak_teks(baris, fg_color="transparent", text_color=TEKS)
+        self.jawaban.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        self.jawaban.tag_config("redup", foreground="#8a96b0")
+        self.jawaban.tag_config("error", foreground=MERAH)
+        self.jawaban.insert("1.0", "Mencari jawaban...", "redup")
+        self.jawaban.configure(state="disabled")
+        self.jawaban_kosong = True
+
+    def tulis_jawaban(self, potongan, tag):
+        kotak = self.jawaban
+        kotak.configure(state="normal")
+        if self.jawaban_kosong:
+            kotak.delete("1.0", "end")
+            self.jawaban_kosong = False
+        kotak.insert("end", potongan, tag)
+        kotak.configure(state="disabled")
+        self.sesuaikan(kotak)
+        self.gulir_bawah()
+
+    def tulis_sumber(self, daftar):
+        self.kotak_sumber.configure(state="normal")
+        self.kotak_sumber.delete("1.0", "end")
+        self.kotak_sumber.insert("1.0", daftar.rstrip())
+        self.kotak_sumber.configure(state="disabled")
+
+    # ---------- aksi pengguna ----------
+
+    def atur_status(self, teks, warna):
+        self.titik.configure(text_color=warna)
+        self.status.configure(text=teks)
+
+    def atur_tombol(self, aktif):
+        self.kirim_btn.configure(state="normal" if aktif else "disabled", fg_color=BIRU if aktif else "#b3c3e3")
 
     def hubungkan(self):
-        self.kirim_btn.config(state="disabled")
-        self.status.config(text="Menghubungkan ke vector store...")
+        self.atur_tombol(False)
+        self.atur_status("Menghubungkan ke vector store...", KUNING)
         threading.Thread(target=self.kerja_hubungkan, daemon=True).start()
 
     def kerja_hubungkan(self):
@@ -112,9 +464,9 @@ class RagApp:
         except Exception as error:
             self.antrean.put(("gagal_hubung", str(error)))
 
-    def kerja_tanya(self, pertanyaan, filter_cari, nama_strategi):
+    def kerja_tanya(self, pertanyaan, filter_cari, nama_strategi, riwayat):
         try:
-            hasil = self.asisten.cari(pertanyaan, filter_cari, nama_strategi)
+            hasil = self.asisten.cari(pertanyaan, filter_cari, nama_strategi, riwayat)
             if not hasil:
                 self.antrean.put(("jawab", "Tidak ditemukan chunk relevan. Coba ubah filter."))
             else:
@@ -122,7 +474,7 @@ class RagApp:
                 for nomor, item in enumerate(hasil, start=1):
                     daftar += f"[{nomor}] {item.label()}\n"
                 self.antrean.put(("sumber", daftar))
-                for potongan in self.asisten.jawab(pertanyaan, hasil, self.lapor_coba_ulang):
+                for potongan in self.asisten.jawab(pertanyaan, hasil, self.lapor_coba_ulang, riwayat):
                     self.antrean.put(("jawab", potongan))
         except RagError as error:
             self.antrean.put(("error", str(error)))
@@ -133,7 +485,12 @@ class RagApp:
     def lapor_coba_ulang(self, ke, total):
         self.antrean.put(("status", f"Server sibuk, mencoba lagi ({ke}/{total})..."))
 
-    def kirim(self, event=None):
+    def kirim_contoh(self, teks):
+        self.entry.delete(0, "end")
+        self.entry.insert(0, teks)
+        self.kirim()
+
+    def kirim(self):
         pertanyaan = self.entry.get().strip()
         if not pertanyaan or self.sibuk or self.asisten is None:
             return
@@ -152,24 +509,111 @@ class RagApp:
             return
 
         self.entry.delete(0, "end")
-        self.tulis(self.chat, f"Kamu: {pertanyaan}\n", "user")
-        self.tulis(self.chat, "Asisten: ")
-        self.kosongkan(self.sumber)
+        if self.welcome:
+            self.welcome.destroy()
+            self.welcome = None
+        riwayat = list(self.sesi.pesan)  # percakapan sebelum pertanyaan ini
+        self.sesi.tambah("user", pertanyaan, "")
+        self.teks_jawaban = []
+        self.sumber_jawaban = ""
+        self.tambah_pesan_user(pertanyaan)
+        self.tambah_pesan_asisten()
+        self.tulis_sumber("")
+        self.gulir_bawah()
         self.sibuk = True
-        self.kirim_btn.config(state="disabled")
-        self.status.config(text="Mencari chunk dan menyusun jawaban...")
-        threading.Thread(target=self.kerja_tanya, args=(pertanyaan, filter_cari, self.strategi.get()),
+        self.atur_tombol(False)
+        self.atur_status("Mencari chunk dan menyusun jawaban...", KUNING)
+        threading.Thread(target=self.kerja_tanya, args=(pertanyaan, filter_cari, self.strategi.get(), riwayat),
                          daemon=True).start()
 
     def ubah_key(self):
-        key = simpledialog.askstring("API key Gemini", "Tempel GOOGLE_API_KEY:", show="*", parent=self.root)
+        key = simpledialog.askstring("API key Gemini", "Tempel GOOGLE_API_KEY:", show="*", parent=self)
         if key and key.strip():
             self.pengaturan.api_key = key
             self.hubungkan()
 
-    def reset_chat(self):
-        self.kosongkan(self.chat)
-        self.kosongkan(self.sumber)
+    def muat_daftar(self):
+        for widget in self.daftar_sesi.winfo_children():
+            widget.destroy()
+        semua = self.penyimpan.daftar()
+        if not semua:
+            ctk.CTkLabel(self.daftar_sesi, text="Belum ada riwayat.", text_color=REDUP,
+                         font=ctk.CTkFont(FONT, 12)).pack(pady=16)
+        for sesi in semua:
+            baris = ctk.CTkFrame(self.daftar_sesi, corner_radius=12,
+                                 fg_color="#cfe0fb" if sesi.id == self.sesi.id else SUB)
+            baris.pack(fill="x", pady=2)
+            ctk.CTkButton(baris, text=sesi.judul, anchor="w", height=34, corner_radius=12, fg_color="transparent",
+                          hover_color="#e3ebf8", text_color=TEKS, font=ctk.CTkFont(FONT, 13),
+                          command=lambda i=sesi.id: self.buka_sesi(i)).pack(side="left", fill="x", expand=True)
+            ctk.CTkButton(baris, text="\u00d7", width=30, height=34, corner_radius=12, fg_color="transparent",
+                          hover_color="#f7d9d6", text_color=REDUP, font=ctk.CTkFont(FONT, 16, "bold"),
+                          command=lambda i=sesi.id: self.hapus_sesi(i)).pack(side="right")
+
+    def tampilkan_sesi(self):
+        """Menggambar ulang area chat dari self.sesi."""
+        for widget in self.riwayat.winfo_children():
+            widget.destroy()
+        self.welcome = None
+        self.jawaban = None
+        sumber = ""
+        for pesan in self.sesi.pesan:
+            if pesan.peran == "user":
+                self.tambah_pesan_user(pesan.teks)
+            else:
+                self.tambah_pesan_asisten()
+                self.tulis_jawaban(pesan.teks, None)
+                sumber = pesan.sumber
+        self.tulis_sumber(sumber)
+        if not self.sesi.pesan:
+            self.tampilkan_selamat_datang()
+        self.gulir_bawah()
+
+    def sedang_sibuk(self):
+        if self.sibuk:  # jawaban masih ditulis ke widget yang akan dihapus
+            self.atur_status("Tunggu jawaban selesai dulu.", KUNING)
+        return self.sibuk
+
+    def chat_baru(self):
+        if self.sedang_sibuk():
+            return
+        self.sesi = Sesi.baru()
+        self.tampilkan_sesi()
+        self.muat_daftar()
+        self.entry.focus_set()
+
+    def buka_sesi(self, id_sesi):
+        sesi = self.penyimpan.ambil(id_sesi)
+        if self.sedang_sibuk() or sesi is None or sesi.id == self.sesi.id:
+            return
+        self.sesi = sesi
+        self.tampilkan_sesi()
+        self.muat_daftar()
+
+    def hapus_sesi(self, id_sesi):
+        if self.sedang_sibuk() or not messagebox.askyesno("Hapus chat", "Hapus chat ini dari riwayat?"):
+            return
+        try:
+            self.penyimpan.hapus(id_sesi)
+        except RagError as error:
+            messagebox.showwarning("Riwayat", str(error))
+        if id_sesi == self.sesi.id:
+            self.chat_baru()
+        else:
+            self.muat_daftar()
+
+    def simpan_giliran(self):
+        """Dipanggil saat jawaban selesai: pertanyaan dan jawaban masuk ke riwayat."""
+        jawaban = "".join(self.teks_jawaban)
+        if not jawaban:
+            self.sesi.pesan.pop()  # pertanyaan tanpa jawaban tidak disimpan
+            return
+        self.sesi.tambah("asisten", jawaban, self.sumber_jawaban)
+        try:
+            self.penyimpan.simpan_sesi(self.sesi)
+        except RagError as error:
+            self.atur_status(str(error), MERAH)
+        self.muat_daftar()
 
     def tampilkan_filter(self, jenis, tahun):
         for widget in self.frame_jenis.winfo_children():
@@ -178,11 +622,20 @@ class RagApp:
         for nama in jenis:
             var = tk.BooleanVar(value=True)
             self.var_jenis[nama] = var
-            ttk.Checkbutton(self.frame_jenis, text=nama, variable=var).pack(anchor="w")
+            baris = ctk.CTkFrame(self.frame_jenis, fg_color="transparent")
+            baris.pack(fill="x", pady=0)
+            ctk.CTkCheckBox(baris, text="", variable=var, width=28, checkbox_width=22, checkbox_height=22,
+                            corner_radius=6, border_width=2, fg_color=BIRU, hover_color=BIRU_GELAP,
+                            border_color="#9fb3d6").pack(side="left")
+            label = ctk.CTkLabel(baris, text="  " + NAMA_TAMPIL.get(nama, nama.capitalize()), compound="left",
+                                 image=ikon(IKON_JENIS.get(nama, "doc"), "gelap", 20), text_color=TEKS, cursor="hand2",
+                                 font=ctk.CTkFont(FONT, 14))
+            label.pack(side="left")
+            label.bind("<Button-1>", lambda e, v=var: v.set(not v.get()))
         if tahun:
             self.tahun_awal.set(tahun[0])
             self.tahun_akhir.set(tahun[-1])
-        self.combo_strategi.config(values=self.asisten.nama_strategi)
+        self.combo_strategi.configure(values=self.asisten.nama_strategi)
         self.strategi.set(self.asisten.nama_strategi[0])
 
     def baca_antrean(self):
@@ -191,31 +644,35 @@ class RagApp:
             if jenis_pesan == "siap":
                 self.asisten, jumlah, jenis, tahun = isi
                 self.tampilkan_filter(jenis, tahun)
-                self.label_total.config(text=f"Total chunk: {jumlah}")
-                self.kirim_btn.config(state="normal")
-                self.status.config(text="Siap.")
+                self.label_total.configure(text=str(jumlah))
+                self.atur_tombol(True)
+                self.atur_status("Siap.", HIJAU)
             elif jenis_pesan == "gagal_hubung":
-                self.status.config(text="Gagal terhubung.")
-                self.tulis(self.chat, isi + "\n", "error")
+                self.atur_status("Gagal terhubung.", MERAH)
+                if self.welcome:
+                    self.welcome.destroy()
+                    self.welcome = None
+                self.tambah_pesan_asisten()
+                self.tulis_jawaban(isi, "error")
                 if not self.pengaturan.api_key:
                     self.ubah_key()
             elif jenis_pesan == "jawab":
-                self.tulis(self.chat, isi)
+                self.teks_jawaban.append(isi)
+                self.tulis_jawaban(isi, None)
             elif jenis_pesan == "sumber":
-                self.tulis(self.sumber, isi)
+                self.sumber_jawaban = isi
+                self.tulis_sumber(isi)
             elif jenis_pesan == "status":
-                self.status.config(text=isi)
+                self.atur_status(isi, KUNING)
             elif jenis_pesan == "error":
-                self.tulis(self.chat, isi, "error")
+                self.tulis_jawaban(isi, "error")
             elif jenis_pesan == "selesai":
-                self.tulis(self.chat, "\n\n")
                 self.sibuk = False
-                self.kirim_btn.config(state="normal")
-                self.status.config(text="Siap.")
-        self.root.after(50, self.baca_antrean)
+                self.atur_tombol(True)
+                self.atur_status("Siap.", HIJAU)
+                self.simpan_giliran()
+        self.after(50, self.baca_antrean)
 
 
 if __name__ == "__main__":
-    jendela = tk.Tk()
-    RagApp(jendela)
-    jendela.mainloop()
+    RagApp().mainloop()

@@ -9,7 +9,8 @@ SYSTEM_PROMPT = """Kamu adalah asisten yang menjawab pertanyaan seputar:
 3) Hasil klasterisasi HDBSCAN terkait pola karhutla per tahun.
 
 ATURAN:
-- Jawab HANYA berdasarkan "KONTEKS" di bawah ini.
+- Jawab HANYA berdasarkan "KONTEKS" di bawah ini. "RIWAYAT PERCAKAPAN" (jika ada)
+  hanya untuk memahami pertanyaan lanjutan, bukan sumber fakta baru.
 - Kalau pertanyaan menyangkut kewajiban/aturan/pasal, PRIORITASKAN jenis="pasal"
   sebagai dasar hukum, lalu lengkapi dengan data prediksi bila relevan.
 - Kalau pertanyaan meminta REKOMENDASI MITIGASI, gabungkan dasar hukum
@@ -24,6 +25,28 @@ ATURAN:
 KONTEKS:
 {konteks}
 """
+
+JUMLAH_RIWAYAT = 6  # pesan terakhir yang ikut ke prompt
+BATAS_TEKS_RIWAYAT = 600  # jawaban lama dipotong agar prompt tidak membengkak
+KATA_PERTANYAAN_PENDEK = 6
+
+
+def buat_kueri(pertanyaan, riwayat):
+    """Pertanyaan lanjutan yang pendek ("kalau 2029?") digabung dengan pertanyaan sebelumnya
+    agar pencarian punya topik."""
+    if riwayat and len(pertanyaan.split()) <= KATA_PERTANYAAN_PENDEK:
+        for pesan in reversed(riwayat):
+            if pesan.peran == "user":
+                return f"{pesan.teks} {pertanyaan}"
+    return pertanyaan
+
+
+def teks_riwayat(riwayat):
+    baris = []
+    for pesan in riwayat[-JUMLAH_RIWAYAT:]:
+        nama = "Pengguna" if pesan.peran == "user" else "Asisten"
+        baris.append(f"{nama}: {pesan.teks[:BATAS_TEKS_RIWAYAT]}")
+    return "\n".join(baris)
 
 
 class AsistenRag:
@@ -53,13 +76,13 @@ class AsistenRag:
                 tahun.add(int(meta["tahun"]))
         return sorted(jenis), sorted(tahun)
 
-    def cari(self, pertanyaan, filter_cari, nama_strategi):
+    def cari(self, pertanyaan, filter_cari, nama_strategi, riwayat):
         filter_cari.validasi()
         if not pertanyaan.strip():
             raise RagError("Pertanyaan masih kosong.")
         try:
             # polymorphism: cari() dipanggil sama, caranya tergantung strategi
-            return self._strategi[nama_strategi].cari(pertanyaan, filter_cari)
+            return self._strategi[nama_strategi].cari(buat_kueri(pertanyaan, riwayat), filter_cari)
         except RagError:
             raise
         except Exception as error:
@@ -68,12 +91,15 @@ class AsistenRag:
                                "atau ganti API key lewat Pengaturan.")
             raise RagError(f"Gagal mencari chunk: {error}")
 
-    def susun_prompt(self, pertanyaan, hasil):
+    def susun_prompt(self, pertanyaan, hasil, riwayat):
         konteks = []
         for nomor, item in enumerate(hasil, start=1):
             konteks.append(item.untuk_prompt(nomor))
-        return SYSTEM_PROMPT.format(konteks="\n\n".join(konteks)) + f"\nPertanyaan: {pertanyaan}"
+        prompt = SYSTEM_PROMPT.format(konteks="\n\n".join(konteks))
+        if riwayat:
+            prompt += f"\nRIWAYAT PERCAKAPAN:\n{teks_riwayat(riwayat)}\n"
+        return prompt + f"\nPertanyaan: {pertanyaan}"
 
-    def jawab(self, pertanyaan, hasil, saat_coba_ulang=None):
+    def jawab(self, pertanyaan, hasil, saat_coba_ulang, riwayat):
         """Potongan teks jawaban dari LLM."""
-        return self._llm.stream(self.susun_prompt(pertanyaan, hasil), saat_coba_ulang)
+        return self._llm.stream(self.susun_prompt(pertanyaan, hasil, riwayat), saat_coba_ulang)
