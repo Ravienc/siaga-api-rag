@@ -4,7 +4,6 @@ GUI RAG Dalkarhutla: tkinter + CustomTkinter (kartu membulat, tema terang).
 Jalankan (setelah `python ingest.py` minimal sekali):
     python gui.py
 """
-import math
 import queue
 import threading
 import tkinter as tk
@@ -13,13 +12,13 @@ from tkinter import messagebox, simpledialog, ttk
 
 import customtkinter as ctk
 import tkintermapview
-from PIL import Image
+from PIL import Image, ImageDraw, ImageTk
 
 from rag.config import CHAT_MODEL, FILE_ENV, FOLDER_PROJEK, Pengaturan
 from rag.exceptions import RagError
 from rag.koneksi import buat_asisten
 from rag.models import FilterCari
-from rag.peta import DataPeta
+from rag.peta import DataPeta, zona_risiko
 from rag.riwayat import FILE_RIWAYAT, PenyimpanRiwayat, Sesi
 
 ASET = Path(__file__).parent / "assets"
@@ -37,7 +36,13 @@ IKON_JENIS = {"lampiran": "folder", "pasal": "doc", "pembukaan": "book", "penutu
               "prediksi_xgboost": "chart", "cluster_hdbscan": "layers"}
 
 WARNA_RISIKO = {"Rendah": "#22b455", "Sedang": "#f2d024", "Tinggi": "#ef6c00", "Sangat Tinggi": "#d93025"}
-RADIUS_RISIKO = {"Rendah": 0.5, "Sedang": 0.8, "Tinggi": 1.1, "Sangat Tinggi": 1.4}  # derajat
+WARNA_ZONA = ["#3a9d2f", "#7ac70c", "#fadc00", "#ff9500", "#ff4500", "#cc0000"]  # sama banyak dengan AMBANG_ZONA
+TILE = {
+    # nama: (alamat tile, zoom terbesar yang tersedia)
+    "Satelit": ("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", 17),
+    "Topografi": ("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", 17),
+    "Peta": ("https://a.tile.openstreetmap.org/{z}/{x}/{y}.png", 19),
+}
 NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September",
               "Oktober", "November", "Desember"]
 BULAN_PERTAMA = 10  # data prediksi dimulai November 2026 (indeks bulan 10, tahun 2026)
@@ -46,6 +51,15 @@ JUMLAH_BULAN = 120
 BATAS_HIASAN = 690  # tinggi sidebar minimal agar hiasan muat
 
 ctk.set_appearance_mode("light")
+
+
+def titik_api(cincin, inti):
+    """Ikon hotspot: cincin dan inti dengan warna masing-masing."""
+    besar = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
+    gambar = ImageDraw.Draw(besar)
+    gambar.ellipse((4, 4, 92, 92), outline=cincin, width=12)
+    gambar.ellipse((28, 28, 68, 68), fill=inti)
+    return ImageTk.PhotoImage(besar.resize((22, 22), Image.LANCZOS))
 
 
 def ikon(nama, warna, ukuran):
@@ -80,6 +94,7 @@ class RagApp(ctk.CTk):
             messagebox.showwarning("Peta", str(error))
             self.data_peta = None
         self.titik_terpilih = None
+        self.jadwal_gambar = None
         self.waktu_peta = (2026, 11)
         self.font_isi = ctk.CTkFont(FONT, 14)
         self.tinggi_baris = self.font_isi.metrics("linespace")
@@ -282,7 +297,7 @@ class RagApp(ctk.CTk):
         bawah.pack(side="bottom", fill="x", padx=16, pady=(0, 12))
         baris_detail = ctk.CTkFrame(bawah, fg_color="transparent")
         baris_detail.pack(side="bottom", fill="x", pady=(8, 0))
-        self.label_detail = ctk.CTkLabel(baris_detail, text="Klik lingkaran provinsi atau titik klaster di peta.",
+        self.label_detail = ctk.CTkLabel(baris_detail, text="Klik titik provinsi atau klaster di peta.",
                                          text_color=TEKS, font=ctk.CTkFont(FONT, 13), anchor="w",
                                          justify="left", wraplength=420)
         self.label_detail.pack(side="left", fill="x", expand=True)
@@ -297,6 +312,7 @@ class RagApp(ctk.CTk):
         self.label_bulan.pack(side="left")
         slider = ctk.CTkSlider(baris_slider, from_=0, to=JUMLAH_BULAN - 1, number_of_steps=JUMLAH_BULAN - 1,
                                command=self.ganti_bulan)
+        slider.set(0)  # mulai di bulan pertama data
         slider.pack(side="left", fill="x", expand=True)
 
         atas = ctk.CTkFrame(kartu, fg_color="transparent")
@@ -309,10 +325,21 @@ class RagApp(ctk.CTk):
             ctk.CTkLabel(atas, text="\u25cf", text_color=WARNA_RISIKO[tingkat],
                          font=ctk.CTkFont(FONT, 14)).pack(side="right")
 
+        self.ikon_provinsi = {tingkat: titik_api("white", warna) for tingkat, warna in WARNA_RISIKO.items()}
+        self.ikon_klaster = {tingkat: titik_api(warna, "white") for tingkat, warna in WARNA_RISIKO.items()}
+        pilih_tile = ctk.CTkSegmentedButton(atas, values=list(TILE), command=self.ganti_tile)
+        pilih_tile.set("Satelit")
+        pilih_tile.pack(side="left", padx=16)
+
         self.peta = tkintermapview.TkinterMapView(kartu, corner_radius=16)
         self.peta.pack(fill="both", expand=True, padx=10, pady=10)
+        self.ganti_tile("Satelit")
         self.peta.set_position(0.0, 114.0)  # Kalimantan
         self.peta.set_zoom(5)
+
+    def ganti_tile(self, nama):
+        alamat, zoom_terbesar = TILE[nama]
+        self.peta.set_tile_server(alamat, 256, zoom_terbesar)
 
     def ganti_bulan(self, nilai):
         urutan = int(nilai) + BULAN_PERTAMA
@@ -320,31 +347,29 @@ class RagApp(ctk.CTk):
         bulan = urutan % 12 + 1
         self.waktu_peta = (tahun, bulan)
         self.label_bulan.configure(text=f"{NAMA_BULAN[bulan - 1]} {tahun}")
-        self.gambar_peta(tahun, bulan)
+        if self.jadwal_gambar is not None:
+            self.after_cancel(self.jadwal_gambar)  # slider mengirim banyak nilai saat digeser, gambar ulang yang terakhir saja
+        self.jadwal_gambar = self.after(120, lambda: self.gambar_peta(tahun, bulan))
 
     def gambar_peta(self, tahun, bulan):
         self.peta.delete_all_polygon()
         self.peta.delete_all_marker()
         self.titik_terpilih = None
-        self.label_detail.configure(text="Klik lingkaran provinsi atau titik klaster di peta.")
+        self.label_detail.configure(text="Klik titik provinsi atau klaster di peta.")
         if self.data_peta is None:
             return
-        for titik in self.data_peta.titik(tahun, bulan):
-            warna = WARNA_RISIKO[titik.tingkat]
-            if titik.jenis == "prediksi_xgboost":
-                self.peta.set_polygon(self.lingkaran(titik), fill_color=warna, outline_color=warna, border_width=1,
-                                      command=self.pilih_poligon, data=titik)
-            else:
-                self.peta.set_marker(titik.lat, titik.lon, text=None, marker_color_circle=warna,
-                                     marker_color_outside=NAVY, command=self.pilih_penanda, data=titik)
-
-    def lingkaran(self, titik):
-        radius = RADIUS_RISIKO[titik.tingkat]
-        sudut = [i * math.pi / 8 for i in range(16)]
-        return [(titik.lat + radius * math.sin(a), titik.lon + radius * math.cos(a)) for a in sudut]
-
-    def pilih_poligon(self, poligon):
-        self.pilih_titik(poligon.data)
+        semua = self.data_peta.titik(tahun, bulan)
+        provinsi = [t for t in semua if t.jenis == "prediksi_xgboost"]
+        if provinsi:
+            for urutan, (lapis, warna) in enumerate(zip(zona_risiko(provinsi), WARNA_ZONA)):
+                for garis in lapis:
+                    poligon = self.peta.set_polygon(garis, fill_color=warna, outline_color=warna, border_width=1)
+                    # lapis terluar setengah tembus supaya peta di bawahnya masih terlihat, sisanya padat
+                    self.peta.canvas.itemconfig(poligon.canvas_polygon, stipple="gray50" if urutan == 0 else "")
+        for titik in semua:
+            ikon_titik = self.ikon_provinsi if titik.jenis == "prediksi_xgboost" else self.ikon_klaster
+            self.peta.set_marker(titik.lat, titik.lon, None, icon=ikon_titik[titik.tingkat],
+                                 icon_anchor="center", command=self.pilih_penanda, data=titik)
 
     def pilih_penanda(self, penanda):
         self.pilih_titik(penanda.data)
@@ -355,7 +380,7 @@ class RagApp(ctk.CTk):
 
     def tanya_titik(self):
         if self.titik_terpilih is None:
-            self.atur_status("Pilih dulu lingkaran atau titik di peta.", KUNING)
+            self.atur_status("Pilih dulu titik di peta.", KUNING)
             return
         tahun, bulan = self.waktu_peta
         self.kirim_contoh(f"Bagaimana mitigasi karhutla untuk {self.titik_terpilih.nama} pada "
@@ -375,14 +400,14 @@ class RagApp(ctk.CTk):
         api = ctk.CTkImage(Image.open(ASET / "ikon" / "api.png"), size=(48, 48))
         ctk.CTkLabel(self.welcome, text="", image=api).pack()
         ctk.CTkLabel(self.welcome, text="Halo, mau tanya apa soal karhutla?", text_color=NAVY,
-                     font=ctk.CTkFont(FONT, 18, "bold"), wraplength=320).pack(pady=(6, 2))
+                     font=ctk.CTkFont(FONT, 18, "bold"), wraplength=290).pack(pady=(6, 2))
         ctk.CTkLabel(self.welcome, text="Jawaban berasal dari Permen LHK P.32/2016 dan data prediksi XGBoost.",
-                     text_color=REDUP, font=ctk.CTkFont(FONT, 13), wraplength=320).pack(pady=(0, 16))
+                     text_color=REDUP, font=ctk.CTkFont(FONT, 13), wraplength=290).pack(pady=(0, 16))
         for contoh in CONTOH:
             tombol = ctk.CTkButton(self.welcome, text=contoh, anchor="w", height=56, corner_radius=14,
                                    fg_color="#f1f5fb", hover_color="#e3ebf8", text_color=TEKS,
                                    font=ctk.CTkFont(FONT, 13), command=lambda c=contoh: self.kirim_contoh(c))
-            tombol._text_label.configure(wraplength=270, justify="left")  # CTkButton tidak punya wraplength
+            tombol._text_label.configure(wraplength=240, justify="left")  # CTkButton tidak punya wraplength
             tombol.pack(fill="x", padx=12, pady=4)
 
     # ---------- pesan di layar ----------
