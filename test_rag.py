@@ -11,7 +11,9 @@ from rag.config import Pengaturan
 from rag.exceptions import DataPetaError, FilterError, LLMError, RagError
 from rag.llm import GeminiLLM
 from rag.models import FilterCari
-from rag.peta import AMBANG_ZONA, DataPeta, zona_risiko
+import numpy as np
+
+from rag.peta import AMBANG_ZONA, DataPeta, medan_risiko
 from rag.riwayat import PenyimpanRiwayat, Sesi
 from rag.retriever import GlobalRetriever, PerJenisRetriever
 
@@ -209,13 +211,14 @@ class TesPeta(unittest.TestCase):
         self.assertEqual({t.jenis for t in titik}, {"prediksi_xgboost", "cluster_hdbscan"})
         self.assertEqual(len([t for t in titik if t.jenis == "prediksi_xgboost"]), 34)
 
-    def test_zona_punya_satu_lapis_per_ambang(self):
-        provinsi = [t for t in DataPeta(self.folder).titik(2026, 11) if t.jenis == "prediksi_xgboost"]
-        zona = zona_risiko(provinsi)
-        self.assertEqual(len(zona), len(AMBANG_ZONA))
-        self.assertTrue(zona[0])  # lapis terluar selalu ada
-        lintang, bujur = zona[0][0][0]
-        self.assertTrue(-15 < lintang < 10 and 90 < bujur < 146)
+    def test_medan_risiko_tertinggi_di_dekat_provinsi(self):
+        provinsi = [x for x in DataPeta(self.folder).titik(2026, 11) if x.jenis == "prediksi_xgboost"]
+        titik = provinsi[0]
+        lintang = np.array([titik.lat, titik.lat + 30])
+        bujur = np.array([titik.lon])
+        medan = medan_risiko(provinsi, lintang, bujur)
+        self.assertGreater(medan[0, 0], AMBANG_ZONA[0])  # dekat provinsi: masuk zona
+        self.assertLess(medan[1, 0], AMBANG_ZONA[0])  # jauh dari semua provinsi: di luar zona
 
     def test_bulan_di_luar_data_kosong(self):
         self.assertEqual(DataPeta(self.folder).titik(2020, 1), [])

@@ -11,14 +11,15 @@ from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
 import customtkinter as ctk
+import numpy as np
 import tkintermapview
-from PIL import Image, ImageDraw, ImageTk
+from PIL import Image, ImageColor, ImageDraw, ImageTk
 
 from rag.config import CHAT_MODEL, FILE_ENV, FOLDER_PROJEK, Pengaturan
 from rag.exceptions import RagError
 from rag.koneksi import buat_asisten
 from rag.models import FilterCari
-from rag.peta import DataPeta, zona_risiko
+from rag.peta import AMBANG_ZONA, DataPeta, medan_risiko
 from rag.riwayat import FILE_RIWAYAT, PenyimpanRiwayat, Sesi
 
 ASET = Path(__file__).parent / "assets"
@@ -37,6 +38,9 @@ IKON_JENIS = {"lampiran": "folder", "pasal": "doc", "pembukaan": "book", "penutu
 
 WARNA_RISIKO = {"Rendah": "#22b455", "Sedang": "#f2d024", "Tinggi": "#ef6c00", "Sangat Tinggi": "#d93025"}
 WARNA_ZONA = ["#3a9d2f", "#7ac70c", "#fadc00", "#ff9500", "#ff4500", "#cc0000"]  # sama banyak dengan AMBANG_ZONA
+TEMBUS = [90, 120, 140, 160, 175, 190]  # per lapis, 0 transparan penuh dan 255 padat; makin panas makin pekat
+# baris 0 = di bawah ambang pertama (transparan), baris berikutnya = warna tiap lapis
+WARNA_RGBA = np.array([(0, 0, 0, 0)] + [(*ImageColor.getrgb(w), a) for w, a in zip(WARNA_ZONA, TEMBUS)], dtype=np.uint8)
 TILE = {
     # nama: (alamat tile, zoom terbesar yang tersedia)
     "Satelit": ("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", 17),
@@ -95,6 +99,8 @@ class RagApp(ctk.CTk):
             self.data_peta = None
         self.titik_terpilih = None
         self.jadwal_gambar = None
+        self.titik_provinsi = []
+        self.tampilan_terakhir = None
         self.waktu_peta = (2026, 11)
         self.font_isi = ctk.CTkFont(FONT, 14)
         self.tinggi_baris = self.font_isi.metrics("linespace")
@@ -111,6 +117,7 @@ class RagApp(ctk.CTk):
         self.buat_sidebar(isi)
         self.buat_utama(isi)
         self.buat_peta(isi)
+        self.pantau_peta()
         self.tampilkan_selamat_datang()
         self.ganti_bulan(0)
         self.muat_daftar()
@@ -337,6 +344,33 @@ class RagApp(ctk.CTk):
         self.peta.set_position(0.0, 114.0)  # Kalimantan
         self.peta.set_zoom(5)
 
+    def gambar_zona(self):
+        """Warnai peta sesuai medan risiko pada tampilan peta saat ini, setengah tembus supaya peta terlihat."""
+        kanvas = self.peta.canvas
+        kanvas.delete("zona")
+        self.tampilan_terakhir = self.tampilan_peta()
+        if not self.titik_provinsi:
+            return
+        lebar, tinggi = kanvas.winfo_width(), kanvas.winfo_height()
+        kolom = range(0, lebar, 2)  # dihitung setengah resolusi lalu diperbesar, supaya cepat
+        baris = range(0, tinggi, 2)
+        bujur = np.array([self.peta.convert_canvas_coords_to_decimal_coords(x, 0)[1] for x in kolom])
+        lintang = np.array([self.peta.convert_canvas_coords_to_decimal_coords(0, y)[0] for y in baris])
+        lapis = np.digitize(medan_risiko(self.titik_provinsi, lintang, bujur), AMBANG_ZONA)
+        gambar = Image.fromarray(WARNA_RGBA[lapis], "RGBA").resize((lebar, tinggi), Image.BILINEAR)
+        self.gambar_zona_tk = ImageTk.PhotoImage(gambar)
+        # tag "polygon" membuat peta menaruhnya di atas tile dan di bawah penanda
+        kanvas.create_image(0, 0, anchor="nw", image=self.gambar_zona_tk, tags=("zona", "polygon"))
+
+    def tampilan_peta(self):
+        return (self.peta.zoom, self.peta.upper_left_tile_pos, self.peta.canvas.winfo_width())
+
+    def pantau_peta(self):
+        """Peta digeser atau di-zoom lewat library, jadi zona digambar ulang kalau tampilannya berubah."""
+        if self.tampilan_peta() != self.tampilan_terakhir:
+            self.gambar_zona()
+        self.after(150, self.pantau_peta)
+
     def ganti_tile(self, nama):
         alamat, zoom_terbesar = TILE[nama]
         self.peta.set_tile_server(alamat, 256, zoom_terbesar)
@@ -359,13 +393,8 @@ class RagApp(ctk.CTk):
         if self.data_peta is None:
             return
         semua = self.data_peta.titik(tahun, bulan)
-        provinsi = [t for t in semua if t.jenis == "prediksi_xgboost"]
-        if provinsi:
-            for urutan, (lapis, warna) in enumerate(zip(zona_risiko(provinsi), WARNA_ZONA)):
-                for garis in lapis:
-                    poligon = self.peta.set_polygon(garis, fill_color=warna, outline_color=warna, border_width=1)
-                    # lapis terluar setengah tembus supaya peta di bawahnya masih terlihat, sisanya padat
-                    self.peta.canvas.itemconfig(poligon.canvas_polygon, stipple="gray50" if urutan == 0 else "")
+        self.titik_provinsi = [t for t in semua if t.jenis == "prediksi_xgboost"]
+        self.gambar_zona()
         for titik in semua:
             ikon_titik = self.ikon_provinsi if titik.jenis == "prediksi_xgboost" else self.ikon_klaster
             self.peta.set_marker(titik.lat, titik.lon, None, icon=ikon_titik[titik.tingkat],

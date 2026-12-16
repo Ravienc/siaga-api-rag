@@ -3,7 +3,6 @@ import json
 import os
 from dataclasses import dataclass
 
-import contourpy
 import numpy as np
 
 from .exceptions import DataPetaError
@@ -107,20 +106,12 @@ class DataPeta:
 BOBOT_RISIKO = {"Rendah": 0.2, "Sedang": 0.5, "Tinggi": 0.8, "Sangat Tinggi": 1.0}
 AMBANG_ZONA = [0.12, 0.25, 0.4, 0.55, 0.7, 0.85]  # tiap ambang jadi satu lapis warna di peta
 SEBARAN = 1.6  # derajat, seberapa jauh pengaruh satu provinsi menyebar
-LINTANG = np.arange(-14.5, 9.51, 0.25)
-BUJUR = np.arange(91.0, 145.01, 0.25)
 
 
-def zona_risiko(titik_provinsi):
-    """Gabungkan semua provinsi jadi lapisan zona. Hasilnya satu daftar poligon per ambang, dari rendah ke tinggi."""
-    bujur, lintang = np.meshgrid(BUJUR, LINTANG)
-    medan = np.zeros_like(bujur)
+def medan_risiko(titik_provinsi, lintang, bujur):
+    """Nilai risiko gabungan semua provinsi di tiap titik grid (baris = lintang, kolom = bujur)."""
+    medan = np.zeros((len(lintang), len(bujur)))
     for titik in titik_provinsi:
-        jarak2 = (lintang - titik.lat) ** 2 + (bujur - titik.lon) ** 2
+        jarak2 = (lintang[:, None] - titik.lat) ** 2 + (bujur[None, :] - titik.lon) ** 2
         medan += BOBOT_RISIKO[titik.tingkat] * np.exp(-jarak2 / (2 * SEBARAN ** 2))
-    pembuat = contourpy.contour_generator(BUJUR, LINTANG, medan)
-    hasil = []
-    for ambang in AMBANG_ZONA:
-        # contourpy memberi (bujur, lintang); peta butuh (lintang, bujur)
-        hasil.append([[(y, x) for x, y in garis] for garis in pembuat.lines(ambang)])
-    return hasil
+    return medan
