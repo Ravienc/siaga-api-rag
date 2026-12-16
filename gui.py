@@ -5,6 +5,7 @@ Jalankan (setelah `python ingest.py` minimal sekali):
     python gui.py
 """
 import queue
+import re
 import threading
 import tkinter as tk
 from pathlib import Path
@@ -103,6 +104,7 @@ class RagApp(ctk.CTk):
         self.tampilan_terakhir = None
         self.waktu_peta = (2026, 11)
         self.font_isi = ctk.CTkFont(FONT, 14)
+        self.font_tebal = ctk.CTkFont(FONT, 14, "bold")
         self.tinggi_baris = self.font_isi.metrics("linespace")
 
         self.title("RAG Dalkarhutla")
@@ -475,9 +477,11 @@ class RagApp(ctk.CTk):
         self.jawaban.pack(side="left", fill="x", expand=True, padx=(10, 0))
         self.jawaban.tag_config("redup", foreground="#8a96b0")
         self.jawaban.tag_config("error", foreground=MERAH)
+        self.jawaban._textbox.tag_config("tebal", font=self.font_tebal)  # CTkTextbox melarang font lewat tag_config biasa
         self.jawaban.insert("1.0", "Mencari jawaban...", "redup")
         self.jawaban.configure(state="disabled")
         self.jawaban_kosong = True
+        self.jawaban_mentah = ""
 
     def tulis_jawaban(self, potongan, tag):
         kotak = self.jawaban
@@ -485,10 +489,32 @@ class RagApp(ctk.CTk):
         if self.jawaban_kosong:
             kotak.delete("1.0", "end")
             self.jawaban_kosong = False
-        kotak.insert("end", potongan, tag)
+        if tag is None:
+            # jawaban datang berpotongan, jadi seluruh teks yang sudah ada digambar ulang supaya tanda ** yang terbelah tetap benar
+            self.jawaban_mentah += potongan
+            kotak.delete("1.0", "end")
+            self.sisipkan_markdown(kotak, self.jawaban_mentah)
+        else:
+            kotak.insert("end", potongan, tag)
         kotak.configure(state="disabled")
         self.sesuaikan(kotak)
         self.gulir_bawah()
+
+    def sisipkan_markdown(self, kotak, teks):
+        """Mengubah tanda markdown dari Gemini (###, **tebal**, daftar * dan -) jadi tampilan biasa."""
+        for nomor, baris in enumerate(teks.split("\n")):
+            if nomor > 0:
+                kotak.insert("end", "\n")
+            judul = re.match(r"\s*#{1,6}\s+(.*)", baris)
+            if judul:
+                kotak.insert("end", judul.group(1).replace("**", ""), "tebal")
+                continue
+            baris = re.sub(r"^(\s*)[*-]\s+", lambda cocok: cocok.group(1) + "\u2022 ", baris)
+            for bagian in re.split(r"(\*\*.+?\*\*)", baris):
+                if bagian.startswith("**") and bagian.endswith("**") and len(bagian) > 4:
+                    kotak.insert("end", bagian[2:-2], "tebal")
+                else:
+                    kotak.insert("end", bagian)
 
     def tulis_sumber(self, daftar):
         self.kotak_sumber.configure(state="normal")
